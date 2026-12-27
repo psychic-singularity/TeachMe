@@ -26,6 +26,17 @@ from app.schemas.teaching import (
     TurnView,
 )
 from app.services.graph_facts import traversal_previews
+from app.services.practice import (
+    LESSON_DEFINITION as PRACTICE_LESSON_DEFINITION,
+)
+from app.services.practice import (
+    apply_practice_transition,
+    build_practice_view,
+    evaluate_binary_tree_answer,
+    initial_practice_state,
+    prompt_check,
+    prompt_narration,
+)
 from app.services.references import Clarification, resolve_reference
 from app.services.semantic_graph import graph_context
 from app.services.teaching_diagnostics import trace_event
@@ -83,6 +94,7 @@ class Record:
     interruption: dict | None = None
     resume_context: dict | None = None
     cancelled_requests: set = field(default_factory=set)
+    practice: dict | None = None
 
 
 class TeachingService:
@@ -142,28 +154,31 @@ class TeachingService:
         return self.sessions[sid]
 
     def view(self, s):
-        return SessionView.model_validate(
-            {
-                "protocolVersion": "1.0",
-                **s.preferences,
-                "id": s.id,
-                "epoch": s.epoch,
-                "boardRevision": s.board["revision"],
-                "learnerRevision": s.learner_revision,
-                "activeTurnId": s.active,
-                "pendingCheckId": s.pending_check,
-                "expiresAt": datetime.fromtimestamp(s.touched + 3600, UTC).isoformat(),
-                "mode": self.settings.app_mode,
-                "board": s.board,
-                "messages": s.messages,
-                "concepts": list(s.concepts.values()),
-                "lesson": s.lesson,
-                "state": s.state,
-                "currentTurnId": s.current_turn,
-                "resumeAvailable": s.resume_context is not None,
-                "interruption": s.interruption,
-            }
-        ).model_dump(exclude_unset=True)
+        payload = {
+            "protocolVersion": "1.0",
+            **s.preferences,
+            "id": s.id,
+            "epoch": s.epoch,
+            "boardRevision": s.board["revision"],
+            "learnerRevision": s.learner_revision,
+            "activeTurnId": s.active,
+            "pendingCheckId": s.pending_check,
+            "expiresAt": datetime.fromtimestamp(s.touched + 3600, UTC).isoformat(),
+            "mode": self.settings.app_mode,
+            "board": s.board,
+            "messages": s.messages,
+            "concepts": list(s.concepts.values()),
+            "lesson": s.lesson,
+            "state": s.state,
+            "currentTurnId": s.current_turn,
+            "resumeAvailable": s.resume_context is not None,
+            "interruption": s.interruption,
+        }
+        if s.practice is not None:
+            payload["practice"] = build_practice_view(
+                s.practice, s.preferences["language"], self.settings.app_mode
+            )
+        return SessionView.model_validate(payload).model_dump(exclude_unset=True)
 
     def turn_view(self, s, tid, after=-1):
         if tid not in s.turns:
@@ -193,9 +208,11 @@ class TeachingService:
             self.cleanup()
             data = body.model_dump()
             key = data.pop("requestId")
+            practice_id = data.pop("practiceId", None)
             if key in self.creations:
                 previous, sid, response = self.creations[key]
-                if previous != data:
+                compare = {**data, "practiceId": practice_id}
+                if previous != compare:
                     raise SessionError(
                         409, "request_reused", "Request ID was reused with different content."
                     )
@@ -205,9 +222,46 @@ class TeachingService:
                     429, "session_limit", "Session capacity reached. Retry after expiry."
                 )
             s = Record(uid(), data, self.clock())
+            if practice_id == "binary_tree_v1":
+                lesson_id = uid()
+                opening_turn_id = uid()
+                check_id = uid()
+                language = data["language"]
+                s.lesson = {"lessonId": lesson_id, **deepcopy(PRACTICE_LESSON_DEFINITION)}
+                s.practice = initial_practice_state(lesson_id, check_id)
+                s.pending_check = check_id
+                s.turns[opening_turn_id] = {
+                    "id": opening_turn_id,
+                    "epoch": s.epoch,
+                    "question": s.lesson["topic"],
+                    "student": None,
+                    "segments": [],
+                    "ack": -1,
+                    "projected": deepcopy(s.board),
+                    "status": "complete",
+                    "error": None,
+                    "started": self.clock(),
+                    "operations": 0,
+                    "lesson": deepcopy(s.lesson),
+                    "responseToMessageId": None,
+                    "documentContext": [],
+                    "interruptionContext": None,
+                    "resuming": False,
+                    "resumeEpoch": None,
+                }
+                s.messages.append(
+                    {
+                        "id": check_id,
+                        "role": "tutor",
+                        "turnId": opening_turn_id,
+                        "text": prompt_narration("teach_back", None, language),
+                        "check": prompt_check("teach_back", language),
+                        "sourceReferences": [],
+                    }
+                )
             response = self.view(s)
             self.sessions[s.id] = s
-            self.creations[key] = (data, s.id, response)
+            self.creations[key] = ({**data, "practiceId": practice_id}, s.id, response)
             return response
 
     def replay(self, s, body, operation):
@@ -315,6 +369,18 @@ class TeachingService:
                     raise SessionError(
                         422, "unknown_check", "Answer a delivered check from this lesson."
                     )
+            is_practice_answer = (
+                s.practice is not None
+                and s.practice["phase"] not in ("completed", "skipped")
+                and response_to is not None
+                and response_to == s.practice.get("checkMessageId")
+            )
+            if is_practice_answer and self.settings.app_mode == "live":
+                raise SessionError(
+                    501,
+                    "practice_live_pending",
+                    "Live Reasoning Check grading arrives in C4. Use Demo mode for binary_tree_v1.",
+                )
             s.epoch += 1
             tid = uid()
             message = {"id": uid(), "role": "student", "turnId": tid, "text": body.question}
@@ -346,9 +412,66 @@ class TeachingService:
                 turn_id=tid,
                 question_id=message["id"],
             )
+            if is_practice_answer:
+                # Stage deterministic rubric transition; never commit before deliver().
+                language = s.preferences["language"]
+                eval_result = evaluate_binary_tree_answer(s.practice, body.question)
+                next_check = prompt_check(eval_result.next_prompt_id, language)
+                narration = prompt_narration(
+                    eval_result.next_prompt_id, eval_result.feedback_key, language
+                )
+                seg = TextSegment(
+                    segmentId=uid(),
+                    index=0,
+                    lessonId=next_lesson["lessonId"],
+                    turnId=tid,
+                    narration=narration,
+                    operations=[],
+                    isFinal=True,
+                    check=next_check,
+                    lesson=next_lesson,
+                    continuation="awaiting_answer" if next_check else "complete",
+                )
+                t["segments"].append(plan_payload(seg))
+                t["status"] = "complete"
+                t["practiceTransition"] = {
+                    "result": eval_result,
+                    "studentMessageId": message["id"],
+                    "checkMessageId": response_to,
+                    "quote": body.question.strip()[:500],
+                    "confidence": body.confidence,
+                }
+                s.current_turn, s.state = tid, "TEACHING"
+                return self.remember(s, body, "question", self.turn_view(s, tid))
             s.current_turn, s.state = tid, "THINKING"
             self.schedule(s, t)
             return self.remember(s, body, "question", self.turn_view(s, tid))
+
+    async def skip_practice(self, sid, body):
+        s = self.get(sid)
+        async with s.lock:
+            if (prior := self.replay(s, body, "practice_skip")) is not None:
+                return prior
+            if s.practice is None:
+                raise SessionError(
+                    404, "practice_missing", "This session has no active Reasoning Check."
+                )
+            if s.active or s.epoch != body.epoch:
+                raise SessionError(
+                    409, "practice_conflict", "Finish or interrupt the active turn before skipping."
+                )
+            if s.practice["phase"] in ("completed", "skipped"):
+                return self.remember(s, body, "practice_skip", self.view(s))
+            s.practice["phase"] = "skipped"
+            s.practice["activePromptId"] = None
+            s.practice["checkMessageId"] = None
+            s.practice["endReason"] = "skipped"
+            s.practice["nextStep"] = "Restart binary_tree_v1 when you want to complete the check."
+            s.pending_check = None
+            s.learner_revision += 1
+            s.state = "COMPLETED"
+            s.epoch += 1
+            return self.remember(s, body, "practice_skip", self.view(s))
 
     def schedule(self, s, t, *, speculative=False, prospective=True):
         if t.get("generationTask") is not None or self.closing:
@@ -1327,10 +1450,66 @@ class TeachingService:
                     "sourceReferences": segment["sourceReferences"],
                 }
             )
+            if t.get("practiceTransition") and s.practice is not None:
+                pending_pt = t["practiceTransition"]
+                eval_result = pending_pt["result"]
+                s.practice = apply_practice_transition(
+                    s.practice,
+                    eval_result,
+                    attempt_id=uid(),
+                    student_message_id=pending_pt["studentMessageId"],
+                    check_message_id=pending_pt["checkMessageId"],
+                    quote=pending_pt["quote"],
+                    confidence=pending_pt["confidence"],
+                    next_check_message_id=tutor_id if segment["check"] else None,
+                )
+                if eval_result.record_attempt and eval_result.verdict != "unassessed":
+                    cid = eval_result.concept_id
+                    previous = s.concepts.get(cid)
+                    evidence = previous["evidenceMessageIds"] if previous else []
+                    if eval_result.verdict == "unclear":
+                        understanding = previous["understanding"] if previous else "unknown"
+                        misconception = previous["misconception"] if previous else None
+                        description = previous.get("description") if previous else None
+                    elif eval_result.verdict == "correct" and eval_result.reasoning == "supported":
+                        understanding = "demonstrated"
+                        misconception = (
+                            "dismissed"
+                            if previous and previous.get("misconception") == "suspected"
+                            else None
+                        )
+                        description = None
+                    elif eval_result.misconception_code == "exactly_two":
+                        understanding = "developing"
+                        misconception = "suspected"
+                        description = "Assumed every parent must have exactly two children."
+                    else:
+                        understanding = "developing"
+                        misconception = previous["misconception"] if previous else None
+                        description = previous.get("description") if previous else None
+                    s.concepts[cid] = {
+                        "conceptId": cid,
+                        "understanding": understanding,
+                        "weakConcept": understanding != "demonstrated",
+                        "misconception": misconception,
+                        "evidenceMessageIds": [*evidence, pending_pt["studentMessageId"]],
+                        "description": description,
+                        "assessment": "scripted_rubric",
+                    }
+                    s.learner_revision += 1
             if segment["check"]:
                 s.pending_check = tutor_id
             elif segment["isFinal"]:
-                s.pending_check = None
+                # Preserve a paused Reasoning Check across separate side doubts.
+                if (
+                    s.practice is not None
+                    and s.practice["phase"] not in ("completed", "skipped")
+                    and s.practice.get("checkMessageId")
+                    and not t.get("practiceTransition")
+                ):
+                    s.pending_check = s.practice["checkMessageId"]
+                else:
+                    s.pending_check = None
             if segment["isFinal"]:
                 s.active = None
                 s.state = "IDLE" if segment["check"] else "COMPLETED"

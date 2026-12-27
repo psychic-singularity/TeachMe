@@ -1,0 +1,8 @@
+{
+  "protocolVersion": "1.0",
+  "direction": "TB",
+  "nodes": [
+    { "id": "A", "label": "<script>alert(1)</script>", "kind": "step", "state": "default" }
+  ],
+  "edges": []
+}

@@ -1,0 +1,10 @@
+{
+  "protocolVersion": "1.0",
+  "direction": "TB",
+  "nodes": [
+    { "id": "A", "label": "Root", "kind": "start_end", "state": "default" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "A", "target": "MISSING" }
+  ]
+}

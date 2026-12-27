@@ -1056,6 +1056,168 @@
       "title": "EraseObject",
       "type": "object"
     },
+    "FlowchartEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "animated": {
+          "default": false,
+          "title": "Animated",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "source": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "default": "default",
+          "enum": [
+            "default",
+            "focus",
+            "valid",
+            "error",
+            "added",
+            "muted"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
+      "title": "FlowchartEdge",
+      "type": "object"
+    },
+    "FlowchartNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "step",
+          "enum": [
+            "start_end",
+            "step",
+            "decision",
+            "note"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "state": {
+          "default": "default",
+          "enum": [
+            "default",
+            "focus",
+            "valid",
+            "error",
+            "added",
+            "muted"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "FlowchartNode",
+      "type": "object"
+    },
+    "FlowchartSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        },
+        "direction": {
+          "default": "TB",
+          "enum": [
+            "TB",
+            "LR"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "edges": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FlowchartEdge"
+          },
+          "maxItems": 40,
+          "title": "Edges",
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/FlowchartNode"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "protocolVersion": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Protocolversion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodes"
+      ],
+      "title": "FlowchartSpec",
+      "type": "object"
+    },
     "FunctionPlot": {
       "additionalProperties": false,
       "properties": {
@@ -1755,6 +1917,531 @@
       "title": "Polygon",
       "type": "object"
     },
+    "PracticeAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "assistance": {
+          "enum": [
+            "independent",
+            "prompted",
+            "after_feedback"
+          ],
+          "title": "Assistance",
+          "type": "string"
+        },
+        "attemptId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Attemptid",
+          "type": "string"
+        },
+        "checkMessageId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Checkmessageid",
+          "type": "string"
+        },
+        "conceptId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Conceptid",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "guessing",
+                "sure",
+                "certain"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "misconceptionCode": {
+          "anyOf": [
+            {
+              "enum": [
+                "exactly_two",
+                "counts_descendants",
+                "depth_as_branching",
+                "leaf_invalid"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Misconceptioncode"
+        },
+        "phase": {
+          "enum": [
+            "awaiting_teach_back",
+            "awaiting_spot_flaw",
+            "awaiting_probe",
+            "awaiting_recheck",
+            "awaiting_transfer",
+            "completed",
+            "skipped"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "promptId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Promptid",
+          "type": "string"
+        },
+        "quote": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "reasoning": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "missing",
+            "unclear",
+            "unassessed"
+          ],
+          "title": "Reasoning",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "source": {
+          "default": "scripted_rubric",
+          "enum": [
+            "scripted_rubric",
+            "model_hypothesis"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "studentMessageId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Studentmessageid",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "correct",
+            "incorrect",
+            "unclear",
+            "unassessed"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attemptId",
+        "promptId",
+        "phase",
+        "conceptId",
+        "studentMessageId",
+        "checkMessageId",
+        "verdict",
+        "reasoning",
+        "quote",
+        "assistance",
+        "sequence"
+      ],
+      "title": "PracticeAttempt",
+      "type": "object"
+    },
+    "PracticeConceptNode": {
+      "additionalProperties": false,
+      "properties": {
+        "evidenceAttemptIds": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Evidenceattemptids",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "prerequisiteIds": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Prerequisiteids",
+          "type": "array"
+        },
+        "state": {
+          "default": "untested",
+          "enum": [
+            "untested",
+            "needs_review",
+            "assisted",
+            "independent"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "PracticeConceptNode",
+      "type": "object"
+    },
+    "PracticeReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "initialConfidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "guessing",
+                "sure",
+                "certain"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialconfidence"
+        },
+        "initialQuote": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialquote"
+        },
+        "initialReasoning": {
+          "anyOf": [
+            {
+              "enum": [
+                "supported",
+                "contradicted",
+                "missing",
+                "unclear",
+                "unassessed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialreasoning"
+        },
+        "initialVerdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "correct",
+                "incorrect",
+                "unclear",
+                "unassessed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialverdict"
+        },
+        "interventionShown": {
+          "default": false,
+          "title": "Interventionshown",
+          "type": "boolean"
+        },
+        "outcomeLabel": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Outcomelabel",
+          "type": "string"
+        },
+        "revisedQuote": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revisedquote"
+        },
+        "transferAssistance": {
+          "anyOf": [
+            {
+              "enum": [
+                "independent",
+                "prompted",
+                "after_feedback"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transferassistance"
+        },
+        "transferReasoning": {
+          "anyOf": [
+            {
+              "enum": [
+                "supported",
+                "contradicted",
+                "missing",
+                "unclear",
+                "unassessed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transferreasoning"
+        },
+        "transferVerdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "correct",
+                "incorrect",
+                "unclear",
+                "unassessed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transferverdict"
+        }
+      },
+      "required": [
+        "outcomeLabel"
+      ],
+      "title": "PracticeReceipt",
+      "type": "object"
+    },
+    "PracticeView": {
+      "additionalProperties": false,
+      "properties": {
+        "activePromptId": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activepromptid"
+        },
+        "attempts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PracticeAttempt"
+          },
+          "maxItems": 6,
+          "title": "Attempts",
+          "type": "array"
+        },
+        "checkMessageId": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checkmessageid"
+        },
+        "conceptNodes": {
+          "items": {
+            "$ref": "#/$defs/PracticeConceptNode"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Conceptnodes",
+          "type": "array"
+        },
+        "endReason": {
+          "anyOf": [
+            {
+              "enum": [
+                "completed_independent",
+                "completed_after_repair",
+                "unresolved_after_recheck",
+                "skipped"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endreason"
+        },
+        "flowchart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlowchartSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lessonId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "nextStep": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nextstep"
+        },
+        "phase": {
+          "enum": [
+            "awaiting_teach_back",
+            "awaiting_spot_flaw",
+            "awaiting_probe",
+            "awaiting_recheck",
+            "awaiting_transfer",
+            "completed",
+            "skipped"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "practiceId": {
+          "const": "binary_tree_v1",
+          "title": "Practiceid",
+          "type": "string"
+        },
+        "promptText": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompttext"
+        },
+        "protocolVersion": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Protocolversion",
+          "type": "string"
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PracticeReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "spotTheFlaw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpotTheFlawPrompt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "supportedExamples": {
+          "default": [],
+          "items": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Supportedexamples",
+          "type": "array"
+        }
+      },
+      "required": [
+        "practiceId",
+        "lessonId",
+        "phase",
+        "conceptNodes"
+      ],
+      "title": "PracticeView",
+      "type": "object"
+    },
     "Rectangle": {
       "additionalProperties": false,
       "properties": {
@@ -1883,6 +2570,69 @@
         "chunkId"
       ],
       "title": "SourceReference",
+      "type": "object"
+    },
+    "SpotTheFlawOption": {
+      "additionalProperties": false,
+      "description": "Public student comparison option \u2014 intentionally omits answer correctness.",
+      "properties": {
+        "explanation": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "studentLabel": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Studentlabel",
+          "type": "string"
+        },
+        "verdict": {
+          "maxLength": 20,
+          "minLength": 1,
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "studentLabel",
+        "verdict",
+        "explanation"
+      ],
+      "title": "SpotTheFlawOption",
+      "type": "object"
+    },
+    "SpotTheFlawPrompt": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "items": {
+            "$ref": "#/$defs/SpotTheFlawOption"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "options"
+      ],
+      "title": "SpotTheFlawPrompt",
       "type": "object"
     },
     "Style": {
@@ -2455,6 +3205,17 @@
       ],
       "default": null,
       "title": "Pendingcheckid"
+    },
+    "practice": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PracticeView"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "proficiency": {
       "default": "unspecified",

@@ -1,0 +1,23 @@
+{
+  "protocolVersion": "1.0",
+  "direction": "TB",
+  "nodes": [
+    { "id": "A", "label": "A (root)", "kind": "start_end", "state": "default" },
+    { "id": "B", "label": "B (1 child)", "kind": "decision", "state": "focus" },
+    { "id": "C", "label": "C (leaf)", "kind": "step", "state": "valid" },
+    { "id": "D", "label": "D (only child)", "kind": "step", "state": "added" }
+  ],
+  "edges": [
+    { "id": "e_a_b", "source": "A", "target": "B", "label": "left" },
+    { "id": "e_a_c", "source": "A", "target": "C", "label": "right" },
+    {
+      "id": "e_b_d",
+      "source": "B",
+      "target": "D",
+      "label": "1 ≤ 2",
+      "animated": true,
+      "state": "added"
+    }
+  ],
+  "caption": "Counterexample: B has only 1 child (D). Still a binary tree because 1 ≤ 2."
+}

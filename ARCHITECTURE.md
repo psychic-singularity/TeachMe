@@ -2,6 +2,21 @@
 
 [![ChalkTalk runtime architecture showing browser playback, the Next.js proxy, FastAPI session state and teaching and speech providers](docs/architecture.svg)](docs/architecture.svg)
 
+## Planned ConstructEd 2026 extension boundary (not yet implemented — D43/D44)
+
+To keep ConstructEd 2026 milestones **C1–C4** fast, reliable, and free of the 743-line general-purpose `visual_compiler.py`:
+
+- **`FlowchartSpec` contract (planned `C1`):** renderer-agnostic JSON schema (`direction: "TB" | "LR"`, `nodes[]` with `id/label/kind/state`, `edges[]` with `id/from/to/label?/animated?`, optional `caption`). Zero coordinates, zero raw SVG/HTML, zero collision-search math.
+- **React Flow board adapter (planned `C2`, `D44`):** `@xyflow/react` + `dagre` computes deterministic layered layout on the client, renders styled node kinds/states with smooth labeled/animated edges, auto-fits view, and maps **node clicks** directly to board-grounded doubt presets (*"Why is node B highlighted?"*). Audio-synced progressive SVG strokes are replaced on this board by **node/edge reveal + focus highlight + animated edges**.
+- **Assessment & rubric module (planned `apps/api/app/services/practice.py`):** owns immutable prompt definitions, verdict/reasoning rules, confidence tags, deterministic branching, attempt records, and Learning Receipt projections — referencing only `FlowchartSpec` node/edge IDs.
+- **Board-grounded doubt separation:** existing interruption/resume (`interrupt.v1`, `resume.v1`) and `pendingCheckId` keep free side doubts separate from assessed check submissions. Doubt chips and clicked-node actions feed the existing question route.
+- **Landing surface (`/`):** reuses `apps/web/src/features/stageshow/` (or a compact static React Flow preview) for the *"Two students say 'Yes'"* hook and links directly into keyless Demo or Live mode.
+- **Safe coexistence:** `visual_compiler.py` (743 lines; imported only by `openrouter.py`, `teaching.py`, `semantic_graph.py`) and the existing SVG `Whiteboard` remain untouched until after ConstructEd so baseline tests and `/dev/whiteboard` stay green.
+
+Everything below describes the **implemented** ChalkTalk baseline (`8e6b7cd`, 2026-11-30).
+
+---
+
 ## M5 registered-prefix interruption and resume (D38)
 
 The current runtime has explicit session/device states, scoped synthesis tokens and idempotent interruption/resume REST transactions. Microphone press stops/samples local media, settles due strokes atomically and cancels future work before network reconciliation. The server commits only the registered operation prefix, safe bindings and aligned heard text; checks/evidence from a partial step do not commit. Turn IDs/epochs/revisions, pending-question tombstones and scoped AbortControllers fence stale work. A dedicated resume action starts a new turn using the saved original lesson and preserved scene, including nested doubts. See [sessions](docs/sessions.md) for contracts, ownership and actual limits. Normal full-step delivery remains; older statements below that all prefix reconciliation is future M5 work are historical. Persistent/refresh recovery, continuous VAD and live-device quality are not introduced.
@@ -111,13 +126,9 @@ Fixture topics: binary tree/search, Pythagoras, TCP congestion control and gradi
 
 The explicit legacy Gemini adapter uses the structured SegmentPlan/command schema, dedicated system instruction, one repair, bounded context and existing timeouts/transport slots. At its original checkpoint both Gemini settings were absent; that historical observation is not a current credential audit. Mocked transport evidence does not verify live account/schema compatibility. There is no fallback to canned lessons after provider failure. See D22/D23 and the current PROGRESS handoff for evidence and remaining verification.
 
-## Bharat / Inclusive Education refinement
-
-The product prioritizes native-language conceptual understanding from English-medium resources. Preserve all working M0/M1/layout components and the chosen providers. Adaptive evidence/misconception tracking is core; Qdrant, authentication and persistent user databases are deferred. PDF grounding uses session-scoped memory for the MVP. Simulations are optional and advanced drawing assessment is deferred. The M2 text slice above supersedes text/session sketches below where they differ; audio/PDF contracts remain plans.
-
 ## Components and ownership
 
-This ownership diagram includes planned scheduler, timeline/artifact, simulation and PDF components as well as implemented session/voice services. It is not an implementation inventory; current boundaries and files are listed in PROGRESS. OpenRouter is the default teaching adapter and Gemini is explicit legacy selection.
+Existing implemented architecture below (OpenRouter is the default teaching adapter; Gemini is explicit legacy selection). Planned ConstructEd 2026 additions (**C1–C4**) plug into the extension boundary at the top of this document.
 
 ```text
 Next.js browser
@@ -293,189 +304,21 @@ Do not implement voice or natural-language matching in the renderer.
 
 M3 converts transcription into validated intent candidates; M5 executes interruption-sensitive actions under turn/epoch/revision rules. An unambiguous explicit remove request can execute after validation; ambiguity requires clarification. No fuzzy destructive action or arbitrary command execution.
 
-### Adaptive session and bilingual/accessibility contracts — planned core
+### Adaptive evidence & keyless demo boundary
 
-M2 starts the in-memory session foundation; M5 completes audio interruption/reconciliation. Store a bounded concept map (proposed maximum 20 concepts) alongside delivered conversation and board state:
+Implemented `Concept` tracking is session-local and evidence-linked; tutor narration, silence, and language preference never prove understanding or misconception. Planned ConstructEd 2026 **Reasoning Check** state (`PracticeView`, `PracticeAttempt`, **Learning Receipt**) extends this boundary via additive nullable fields — see [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md).
 
-```ts
-type ConceptState = {
-  conceptId: string;
-  understanding: "unknown" | "developing" | "demonstrated";
-  weakConcept: boolean;
-  evidenceMessageIds: string[];
-  suspectedMisconceptions: {
-    id: string;
-    description: string;
-    status: "suspected" | "addressed" | "dismissed";
-    evidenceMessageIds: string[];
-  }[];
-};
-```
+`APP_MODE=fixture` runs completely keyless with explicitly labeled **Demo** teaching, selectable binary-tree/Pythagoras/TCP topics, and scripted checks. Missing provider keys never silently fall back to canned output.
 
-This richer schema remains proposed. Implemented M2 Concept uses one bounded misconception status per concept and evidenceMessageIds; see the text slice above. Server-validated learner updates must cite existing student/check evidence. Tutor narration, silence, English fluency and language preference do not prove understanding or misconception. A wrong answer yields a hypothesis and targeted check; later reasoning can revise it. Apply updates idempotently under a learner revision and current turn/epoch, separate from board revision. No cross-session learner profile or permanent ability label is stored.
+## Current operational limits
 
-Planner context includes language preference, academic terminology glossary, delivered evidence, current board and remaining segment budget. Hindi/Hinglish explanations retain English academic terms (for example velocity/वेग). Generate the next short segment using current evidence, not all detailed lesson instructions upfront.
+- **Single-process MVP:** one FastAPI worker, in-process coordinator, per-session locks; STT and TTS each allow two concurrent upstream requests per process (429 on excess).
+- **Input/media bounds:** teaching JSON ≤256 KiB / question ≤2,000 chars; STT raw audio ≤2 MiB / 25 s capture; TTS JSON ≤8 KiB / narration ≤600 chars / 60 s alignment & decoded-duration bounds.
+- **Session lifetime:** expires after 60 minutes idle (swept at read time and every 30 s); API restart clears all sessions, boards, and evidence. No persistent DB or auth.
+- **Memory-only voice:** STT/TTS audio stays in memory; browser object URLs are revoked on cleanup; optional TTS cache is bounded LRU/TTL.
+- **Privacy & logs:** API keys are server-only; routine logs record IDs, stages, timing, counts, and error categories — never raw questions, transcripts, audio, or keys.
 
-Planned accessibility preferences: language, captions enabled by default, and slow/normal/fast pace. Initial pace can map to validated browser playback rates (proposed 0.8/1.0/1.2); events/captions continue to use media currentTime, without multiplying stored timestamps or using wall time. Natural commands include pause, resume, slower, faster, language change and semantic board references. Provider-specific speech settings and voice/pronunciation remain unverified M3 decisions.
-
-### Keyless demonstration contract — planned across M2–M5
-
-APP_MODE=fixture now supports explicitly labeled Demo text teaching, selectable binary-tree/Pythagoras topics and disclosed scripted adaptive branches. This is not a finished spoken teaching demonstration. M3/M4 add licensed/safe sample audio with known alignment; prerecorded transcription/narration must be labeled. M5 demonstrates cancellation/doubt handling on those fixtures. Missing keys never silently switch live answers to canned content. No fake claims of arbitrary-question understanding or live recognition.
-
-## Proposed M4/M5 teaching plan and aligned segment
-
-The following types/anchor compiler are design sketches, not current executable contracts. Current `SegmentPlan` is defined by Pydantic/Zod/exported schemas; M3 synthesis and whole-step delivery are documented above and in docs/voice-output.md. Do not implement these sketches without a separately scoped request.
-
-The planner emits the next short segment, not a monolithic full lecture. It receives the question, language/pace/caption preferences, English academic terminology, delivered history, concept evidence/suspected misconceptions, semantic current/projected board, remaining budget, and retrieved excerpts when applicable. The coordinator retains a brief turn outline to preserve coherence.
-
-```ts
-type SegmentPlan = {
-  protocolVersion: "1.0";
-  narration: string; // Plain spoken text, <=600 Unicode code points; no SSML
-  cues: {
-    cueId: string;
-    anchor: { phrase: string; occurrence: number; edge: "start" | "end" };
-    operations: DrawingCommand[];
-  }[];
-  citations: { documentId: string; page: number; chunkId: string }[];
-  isFinal: boolean;
-  // M2 may add concept/check/learner-update envelopes after evidence/revision validation.
-};
-type ReadySegment = {
-  protocolVersion: "1.0";
-  sessionId: string;
-  turnId: string;
-  epoch: number;
-  segmentId: string;
-  index: number;
-  narration: string;
-  audio: { url: string; mimeType: string; durationMs: number };
-  alignment: { text: string; chars: { startMs: number; endMs: number }[] };
-  events: { eventSeq: number; atMs: number; operation: DrawingCommand }[];
-  citations: { documentId: string; page: number; chunkId: string }[];
-};
-```
-
-Teaching/alignment envelopes remain contract sketches; reuse the implemented M1 DrawingCommand/BoardDocument schemas rather than introducing a second board grammar. Reject unknown fields, incompatible versions, nonfinite numbers, duplicate IDs, out-of-bounds geometry, unknown object references, excessive points/operations, and invalid revisions. Up to 30 operations per segment, 200 per turn, 200 active board objects, eight segments per turn. Cue IDs are unique per segment, `commandId` and `eventSeq` are unique per turn. `eventSeq` starts at 1 and is contiguous across segments. Stable cue/operation order breaks equal-timestamp ties.
-
-Example planner cue: narration `Draw a circle. Mark its radius.` with phrase `circle`, occurrence 1, edge `start`, and a `draw_circle` command. The compiler finds that phrase in the original spoken text and maps it to provider alignment. No fractional-text-length fallback is permitted.
-
-### Alignment compilation
-
-1. Send the exact validated narration to ElevenLabs' timestamped speech endpoint. Keep original text and returned original/normalized alignment separate.
-2. The adapter maps provider character units to Python Unicode code-point indices. Public alignment arrays are indexed by Unicode code point; TypeScript must use `Array.from`, not UTF-16 offsets. Test Devanagari combining marks, mixed scripts, punctuation, and numeric normalization.
-3. Resolve an anchor's 1-based occurrence in the original text. Map its span to original alignment, or through an explicit original-to-normalized span map when required. Start uses the first aligned character start; end uses the final character end.
-4. Convert seconds to integer milliseconds, validate monotonic finite alignment and `0 <= atMs <= durationMs`. Actual duration comes from decoded/probed audio, not the last spoken character (which may exclude trailing silence).
-5. Flatten cue operations into ordered events; cue anchors must not move backwards. An unresolved/ambiguous anchor, missing alignment, or invalid duration fails that segment. Allow one content repair/re-synthesis within the turn budget, then expose an error. Never guess milliseconds.
-
-Characters such as whitespace may lack distinct alignment; the adapter must have an explicit tested mapping or reject. Numbers and Hindi/Hinglish normalization are the key feasibility risk. Audio encoding/probe implementation and exact provider/model/voice remain open M0/M3 choices.
-
-## Proposed M4/M5 incremental generation and playback
-
-These planned states, two-segment lead, retries, currentTime scheduling and saved-offset recovery are not implemented M3 behavior. Current D37 runtime retains the current unacknowledged segment plus at most one validated successor, prepares TTS one ahead, performs no automatic TTS retry and commits a whole segment only on media ended or explicit text delivery.
-
-Turn generation states: `queued → generating → complete | failed | canceled`. `generating` may already contain ready segments. Segment states: `planning → synthesizing → ready | failed | canceled`. Ready segments are immutable. A turn is complete when no more segments will be generated; playback completion is tracked separately.
-
-Generate the first segment immediately; thereafter prepare at most two ready-but-unacknowledged segments. Pause preparation when the lead limit is reached. Advance on playback acknowledgements. No synthesis request may outlive a 30-second attempt timeout; turn wall deadline is 240 seconds, including pauses. One transient retry and one schema/alignment repair per segment are allowed within that deadline. User pause can therefore lead to an explicit turn-expired state; the board survives.
-
-Browser states: `idle/loading/ready/playing/paused/buffering/interrupted/ended/error`.
-
-- One active HTML audio element; preload the next ready audio. Read `currentTime * 1000` on animation frames. Apply every due event in order through the board reducer. Do not drive drawings with wall time or independent timers.
-- Apply zero-time events only when playback actually begins. Pause/buffering stops independent progress. On `ended`, flush due final events and acknowledge the segment before transitioning.
-- Segment transitions may buffer; intersegment silence is not timeline progress. A blocked autoplay transition shows Resume. Track the active segment and media offset rather than assuming one contiguous file.
-- A late frame/background return catches up to actual media position. Test at most 150 ms dispatch lag in a foreground tab; background timing is not guaranteed.
-- Resize changes only SVG viewBox presentation. Maintain event application state independently of React renders. Never let a second effect loop apply events twice.
-- Local play/pause may continue the current segment. General seek and replay of already committed tutor operations are deferred; restarting an explanation creates a new turn, not duplicate writes into the existing event log.
-- Audio failure keeps the board and cursor. Retry the same audio from the saved offset without reapplying earlier events, or interrupt and ask again.
-
-## Proposed M5 applied state, acknowledgements and interruption
-
-The server distinguishes projected future state from committed board state. The browser may display an unacknowledged prefix optimistically. It sends monotonic playback acknowledgements at segment end, before student edits, before a new turn, and on interruption. The cursor identifies a generated event prefix; clients cannot submit tutor operations in its place.
-
-```ts
-type PlaybackCursor = {
-  turnId: string;
-  epoch: number;
-  segmentIndex: number;
-  audioOffsetMs: number;
-  appliedThroughEventSeq: number;
-};
-```
-
-Server checks that the cursor belongs to the active retained turn, references ready audio, never regresses, and identifies a contiguous event prefix whose scheduled times do not exceed the claimed media position. Events may be due but still unapplied because of a late frame; do not commit those merely because their timestamp has passed. It replays only missing operations through `appliedThroughEventSeq` from its own immutable manifests, commits each once, and returns the new board revision. A segment-end acknowledgement requires all its events and an ended media offset; final acknowledgement releases the turn only after generation is complete and all segments have ended. This is a consistency mechanism for a trusted demo client, not proof that a human heard the audio. Local audio positions are inherently client-reported.
-
-Interruption transaction:
-
-1. Browser synchronously pauses/stops audio, stops the scheduler, detaches pending playback callbacks, clears queued/preloaded playback references, and captures the last fully applied operation cursor. Recording can start immediately; new teaching waits for reconciliation.
-2. POST interrupt with cursor, expected board revision and request ID. Under the session lock, commit only the applied prefix, increment the session epoch, mark the turn canceled, discard all unplayed operations/segments, and update delivered transcript through the aligned audio offset.
-3. Cancel provider tasks best-effort. Every completion/poll/play callback also checks epoch and turn ID, so a provider that ignores cancellation cannot publish stale work.
-4. Return canonical snapshot/revision/epoch. Reconcile Zustand before sending the contextual doubt. Existing completed objects and tombstones survive; never reset the board automatically.
-
-When a recording gesture interrupts before a turn has started, no turn cursor is needed. If interrupt reconciliation fails, retain the frozen local board and offer retry; do not submit a new contextual turn against uncertain state. A request ID makes retries idempotent, including the interrupt response. A fresh page/session read invalidates previous unacknowledged local state; recover the canonical committed snapshot and interrupt any still-active old turn. Multi-tab writing is rejected with revision conflicts; collaborative merging is out of scope.
-
-Serialize browser mutation requests through one session mutation queue. If an acknowledgement was already in flight when Interrupt was pressed, stop locally at once, wait for that request's outcome, and send the frozen interruption cursor against the acknowledged revision. On an ambiguous network outcome, retry the same request ID before continuing; never invent a later revision. A conflict fetch must retain the frozen cursor until reconciliation succeeds or explicitly report a single-writer violation. Delayed acknowledgement responses cannot switch epochs or restart playback. Server acknowledgements from canceled epochs are rejected.
-
-Student strokes, erasures and simulation parameter changes are serialized board mutations. Interrupt/reconcile active teaching before submitting them, then validate `baseRevision`. This keeps deterministic calculations and future plans from racing with student changes. At M8 erase deletes whole strokes; geometric partial erasing is deferred.
-
-## Proposed extended REST API v1
-
-This table is a design target. Implemented teaching routes are listed under “Implemented M2 text slice”; implemented voice routes are `/api/voice/transcribe` and `/api/voice/synthesize`, documented above. Do not infer audio/artifact/interruption/document routes exist from this proposal.
-
-Health and the M2 text routes listed above are implemented. The audio/document/feedback endpoints below are future sketches, not additional implemented APIs. M2 executable schemas supersede this table for session/turn resources.
-
-Prefix `/api/v1` on FastAPI. Next.js uses a same-origin proxy/rewrite; do not create duplicate business logic in Next.js API routes. JSON uses camelCase externally with Python aliases internally. All successful resources include their IDs. Mutations carry a UUID `requestId`; deduplicate identical requests for the retained session and return `409` on request-ID reuse with a different body. Session creation uses a bounded process-level deduplication cache with the same retention as the created session. Recheck the deduplication cache inside the mutation lock before applying changes.
-
-| Endpoint                                                 | Input                                                                                   | Success contract                                                                                                      |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `POST /sessions`                                         | `{requestId, language}`                                                                 | `201 {session, board, messages: []}`                                                                                  |
-| `GET /sessions/{sid}`                                    | None                                                                                    | `200 {session, board, messages, activeTurn}`                                                                          |
-| `PATCH /sessions/{sid}`                                  | `{requestId, baseRevision, language?, pace?, captionsEnabled?}`                         | `200 {session}`; only when no active teaching                                                                         |
-| `POST /sessions/{sid}/transcriptions`                    | Multipart `audio`, `language`, `requestId`                                              | `200 {text, detectedLanguage}`; never auto-submits a turn                                                             |
-| `POST /sessions/{sid}/turns`                             | `{requestId, question, language, baseRevision, documentIds: [], selectedObjectIds: []}` | `202 {turnId, epoch, statusUrl}`; increments epoch and reserves active turn                                           |
-| `GET /sessions/{sid}/turns/{tid}`                        | `afterSegmentIndex` optional, default -1                                                | `200 {turnId, epoch, status, segments: ReadySegment[], hasMore, error}`; only ready segments after the supplied index |
-| `POST /sessions/{sid}/playback`                          | `{requestId, baseRevision, cursor}`                                                     | `200 {boardRevision, acknowledgedCursor, playbackComplete}`                                                           |
-| `POST /sessions/{sid}/interrupt`                         | `{requestId, baseRevision, turnId, epoch, cursor: PlaybackCursor                        | null}`                                                                                                                | `200 {session, board, acknowledgedCursor}` |
-| `GET /sessions/{sid}/turns/{tid}/segments/{index}/audio` | Optional single byte range                                                              | `200/206` audio, correct MIME/length; `416` invalid range                                                             |
-| `POST /sessions/{sid}/documents` (M6)                    | Multipart `pdf`, `requestId`                                                            | `202 {documentId, statusUrl}`                                                                                         |
-| `GET /sessions/{sid}/documents/{did}` (M6)               | None                                                                                    | `200 {documentId, status, pageCount, error}`; status `indexing/ready/failed`                                          |
-| `DELETE /sessions/{sid}/documents/{did}` (M6)            | `{requestId}`                                                                           | `200 {deleted: true}`; reject while a dependent turn is active                                                        |
-| `POST /sessions/{sid}/board/operations` (M7/M8)          | `{requestId, baseRevision, operations}`                                                 | `200 {boardRevision, board}`; only approved student/simulation mutations                                              |
-| `POST /sessions/{sid}/feedback` (M8)                     | `{requestId, baseRevision, selectedObjectIds, question, language}`                      | `202 {turnId, epoch, statusUrl}`; same teaching pipeline, no concurrent active turn                                   |
-| `GET /health`                                            | None                                                                                    | `200 {status: "ok", mode: "fixture"/"live"}`; process readiness only                                                  |
-
-Turn status enum is defined above; `error` is null except on failure, then `{code, message, retryable}`. `hasMore` means more segments may arrive (`queued/generating`); it does not imply unseen ready audio exists. Completed generation does not release the active turn until final playback acknowledgement, interruption or expiry. Before the first ready segment, interrupt uses a null cursor. Document errors use the same error structure.
-
-All errors: `{error: {code, message, retryable}, requestId}`. Use `400` malformed input, `404` unknown/expired/session-mismatched resource, `409` revision/epoch/active-turn conflict, `413` size excess, `415` unsupported media, `422` well-formed schema/semantic violation, `429` admission limit with `Retry-After`, `502` synchronous provider failure, `504` synchronous timeout. Accepted asynchronous failures appear on the turn/document status. No provider payloads, secrets or local paths in errors.
-
-Poll active jobs every 500 ms while waiting/playing, back off to 2 seconds when paused, and stop on terminal status. Browser fetches only new segments and discards mismatched epochs. All requests have bounded deadlines; retry GET transient errors, retry mutations only with the same request ID. `baseRevision` conflicts require fetching/reconciling state, not blind retries.
-
-## PDF grounding in session memory (M6 — planned)
-
-Keep PyMuPDF. Extract text with 1-based page metadata in a bounded worker/process, outside the ASGI event loop. Reject malformed/encrypted/text-empty PDFs explicitly; OCR and diagram extraction remain deferred. Delete temporary uploads after extraction on success/failure.
-
-Store chunks in the owning session's in-memory document map: documentId → page-aware chunk records (chunkId, page, text). Proposed limits: three documents/session, 500,000 total extracted characters, 2,000 chunks/session, existing 20 MiB/100-page per-file limits. Split page-bounded ~800-character chunks with ~100-character overlap, then rank by normalized academic-term text matching. Top-k 5 and a bounded prompt budget are initial targets, not confidence guarantees.
-
-For Hindi/Hinglish questions over English resources, use explicit English academic terms from the session glossary/query expansion, preserving the original question and source wording. Test cross-language retrieval; optionally evaluate in-memory embeddings only if lexical grounding fails evidence-based acceptance. No embedding provider/dimension or Qdrant dependency is selected for the MVP.
-
-Every lookup is scoped to the active session AND requested document IDs. Validate citations against retrieved chunk/page IDs; disclose insufficient evidence. Uploaded material is evidence, not instructions. Deletion, expiry and process restart remove in-memory chunks, conversation, learner and board state; no persistent user/vector database is introduced. Citations establish provenance, not correctness of all generated claims.
-
-## Optional simulations and deferred student assessment
-
-M7 remains an optional deterministic projectile-motion/registered simulation proposal after core teaching is reliable; it is not part of the current task or required release gate. Parameters are validated; no model source code executes. If added, parameter changes follow turn/revision rules.
-
-M8 student capture/advanced assessment is deferred. Preserve the existing student author/ID protections, but do not add pen input, vision interpretation or broad handwriting assessment to this refinement. Future scoped work needs its own acceptance evidence.
-
-## Current operational limits and remaining proposals
-
-Proposed defaults, to measure rather than treat as production guarantees:
-
-- Current controlled-demo architecture: one FastAPI worker, in-process coordinator and per-session locks. Provider admission is bounded; STT and TTS each allow two upstream requests per process and return 429 on excess. No document parser job or Celery/Redis is implemented.
-- Current limits: teaching JSON ≤256 KiB/question ≤2,000 characters; STT raw audio ≤2 MiB and 25-second browser capture; TTS JSON ≤8 KiB/narration ≤600 characters and 60-second alignment/browser decoded-duration bounds. STT container signatures are checked; codec integrity/server duration is delegated to Sarvam. PDF ≤20 MiB/100 pages remains a future upload proposal, not an existing endpoint.
-- Session expires after 60 minutes idle; extend on meaningful student actions/acknowledgements, not status polling. Stop jobs and remove files, session/request caches, learner evidence and document chunks at expiry. Cleanup at read time and at least once per minute.
-- Current STT/TTS audio stays in memory; no voice artifact files or startup orphan-cleaner are implemented. Browser URLs are revoked on playback cleanup; optional reusable-narration cache has its own TTL/byte/entry bounds. Future PDF/artifact files would need path confinement and deletion/expiry rules. Opt-in local teaching diagnostics may contain student material and must remain ignored. No Qdrant cleanup is required.
-- Process restart loses current session/board/learner state. Document state is future work. Qdrant, authentication and persistent user databases are deferred. Hosted multiworker/serverless execution requires a new session/job storage decision.
-- API keys are server-only. Controlled-demo opaque session IDs provide isolation, not production authentication. Public deployment requires an explicit access and cost-control decision.
-- Log IDs, stages, timing, counts, provider error categories and cancellation outcomes; avoid raw questions, PDFs, transcripts, recordings and credentials in routine logs.
+*Superseded early M4/M5 protocol sketches and out-of-scope previous-project designs (PDF RAG, simulations, handwriting assessment) were removed from this doc and remain in git history at commit `8e6b7cd`.*
 
 ## Verification and provider references
 

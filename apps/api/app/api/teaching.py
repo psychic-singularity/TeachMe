@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, Request
 
+from app.schemas.practice import PracticeSkip
 from app.schemas.teaching import (
     ChangePreferences,
     CreateSession,
@@ -114,3 +115,12 @@ async def interrupt(sid: str, body: Interrupt, request: Request):
 )
 async def resume(sid: str, body: Resume, request: Request):
     return await request.app.state.teaching.resume(sid, body)
+
+
+@router.post(
+    "/sessions/{sid}/practice/skip",
+    response_model=SessionView,
+    response_model_exclude_unset=True,
+)
+async def skip_practice(sid: str, body: PracticeSkip, request: Request):
+    return await request.app.state.teaching.skip_practice(sid, body)

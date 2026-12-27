@@ -7,6 +7,7 @@ import {
 import { layoutMetadataSchema } from "../board/layout-schema";
 import { hasPhrase } from "../sync/narration";
 import { SESSION_STATES } from "./machine";
+import { practiceViewSchema } from "./practice-schema";
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
 const revision = z.number().int().nonnegative();
@@ -234,6 +235,7 @@ export const sessionSchema = preferencesSchema.extend({
   messages: z.array(messageSchema).max(400),
   concepts: z.array(conceptSchema).max(20),
   lesson: lessonSchema.nullable().default(null),
+  practice: practiceViewSchema.nullable().default(null),
 });
 export const teachingContextSchema = preferencesSchema.extend({
   introducedConceptIds: z.array(id).max(32).default([]),

@@ -13,6 +13,7 @@ from app.schemas.board import (
     LayoutMetadata,
     StrictModel,
 )
+from app.schemas.practice import PracticeConfidence, PracticeId, PracticeView
 
 Language = Literal["en", "hi", "hinglish"]
 Revision = Annotated[int, Field(ge=0)]
@@ -63,6 +64,7 @@ class NarrationCue(StrictModel):
 
 class CreateSession(Preferences):
     requestId: RequestId
+    practiceId: PracticeId | None = None
 
 
 class Question(StrictModel):
@@ -72,6 +74,7 @@ class Question(StrictModel):
     topic: Annotated[str, Field(min_length=1, max_length=160)] | None = None
     responseToMessageId: Identifier | None = None
     intent: Literal["auto", "question", "answer"] = "auto"
+    confidence: PracticeConfidence | None = None
     documentContext: Annotated[list[DocumentExcerpt], Field(max_length=5)] = []
 
     @field_validator("question")
@@ -274,6 +277,7 @@ class SessionView(Preferences):
     currentTurnId: Identifier | None = None
     resumeAvailable: bool = False
     interruption: InterruptedPosition | None = None
+    practice: PracticeView | None = None
 
 
 class LessonUpdate(StrictModel):

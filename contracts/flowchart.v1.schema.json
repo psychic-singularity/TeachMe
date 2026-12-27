@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "FlowchartEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "animated": {
+          "default": false,
+          "title": "Animated",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "source": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "default": "default",
+          "enum": [
+            "default",
+            "focus",
+            "valid",
+            "error",
+            "added",
+            "muted"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
+      "title": "FlowchartEdge",
+      "type": "object"
+    },
+    "FlowchartNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "step",
+          "enum": [
+            "start_end",
+            "step",
+            "decision",
+            "note"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "state": {
+          "default": "default",
+          "enum": [
+            "default",
+            "focus",
+            "valid",
+            "error",
+            "added",
+            "muted"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "FlowchartNode",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "caption": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Caption"
+    },
+    "direction": {
+      "default": "TB",
+      "enum": [
+        "TB",
+        "LR"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "edges": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FlowchartEdge"
+      },
+      "maxItems": 40,
+      "title": "Edges",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/FlowchartNode"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "protocolVersion": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Protocolversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "nodes"
+  ],
+  "title": "FlowchartSpec",
+  "type": "object"
+}

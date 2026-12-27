@@ -5,7 +5,9 @@ import json
 
 from app.config import REPO_ROOT
 from app.schemas.board import BoardDocument, command_adapter
+from app.schemas.flowchart import FlowchartSpec
 from app.schemas.health import HealthResponse
+from app.schemas.practice import PracticeView
 from app.schemas.speech import SynthesisRequest, SynthesizedSpeech
 from app.schemas.teaching import (
     Interrupt,
@@ -43,6 +45,8 @@ def main() -> None:
         "prefetch.v1": Prefetch.model_json_schema(),
         "interrupt.v1": Interrupt.model_json_schema(),
         "resume.v1": Resume.model_json_schema(),
+        "flowchart.v1": FlowchartSpec.model_json_schema(),
+        "practice.v1": PracticeView.model_json_schema(),
     }
     for name, schema in schemas.items():
         target = REPO_ROOT / "contracts" / f"{name}.schema.json"

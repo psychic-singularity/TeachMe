@@ -1,0 +1,9 @@
+{
+  "protocolVersion": "1.0",
+  "direction": "LR",
+  "nodes": [
+    { "id": "A", "label": "First", "kind": "step", "state": "default" },
+    { "id": "A", "label": "Duplicate", "kind": "step", "state": "default" }
+  ],
+  "edges": []
+}

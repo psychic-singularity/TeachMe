@@ -1,5 +1,35 @@
 # Architectural decisions
 
+*Prior decisions for out-of-scope previous-project features (PDF RAG, simulations, handwriting assessment, early deployment notes) were removed from this file and remain in git history at commit `8e6b7cd`.*
+
+## D44 — React Flow (`@xyflow/react`) + `dagre` flowchart board driven by `FlowchartSpec`
+
+Date: 2026-12-28. Status: accepted by explicit user decision; not yet implemented (planned in **C1–C2**). Coding agent model: `Gemini Helium (High)` (exact build version unavailable).
+
+- **Decision:** Replace the general-purpose whiteboard compiler path for ConstructEd teaching/checks with a tiny, renderer-agnostic **`FlowchartSpec`** (`direction`, `nodes`, `edges`, `caption`) rendered by **`@xyflow/react` (React Flow) + `dagre`** auto-layout.
+  1. Nodes carry `id`, `label`, `kind` (`start_end` | `step` | `decision` | `note`), and `state` (`default` | `focus` | `valid` | `error` | `added` | `muted`). Edges carry `id`, `source`, `target`, optional `label`, optional `animated`, and `state` (changed from `from`/`to` in **C1** to match `@xyflow/react` natively and avoid Pydantic alias pitfalls with `exclude_unset`). Plain text rejects `<`/`>` markup (use Unicode `≤` in labels/captions).
+  2. Never emit raw coordinates, SVG, HTML, or generated code from the LLM or rubric; `dagre` computes 100% deterministic layered layout (`TB` / `LR`).
+  3. **Clickable nodes** trigger board-grounded doubt presets (e.g., *"Why is node B highlighted?"*) into the existing interruption/question flow.
+  4. **Sync tradeoff:** audio-synced progressive SVG stroke drawing is replaced on the React Flow board by step-by-step **node/edge reveal, active focus highlights, and animated edges** still gated on the existing media clock / turn state.
+  5. **Safe coexistence:** leave existing `apps/api/app/services/visual_compiler.py` and the legacy SVG renderer untouched during the hackathon so baseline tests and `/dev/whiteboard` do not regress.
+- **Alternatives rejected:** continuing to expand the 743-line general-purpose `visual_compiler.py` (high time sink for ~33h sprint); writing a custom layered SVG renderer (`Option A` — lower polish, no built-in interactive node UX); raw Mermaid strings (`Option C` — weak per-node cues/clickability and fragile syntax).
+- **Dependencies authorized for C2:** `@xyflow/react` and `dagre` (with TypeScript types / `@dagrejs/dagre` verified at install time against React 19 / Next 16 compatibility and exact locked versions).
+- **Affected contracts (planned in C1–C2):** additive `flowchart` (`FlowchartSpec`) schema across Pydantic (`apps/api/app/schemas/`), JSON Schema (`contracts/`), and Zod (`apps/web/src/features/`). Existing `DrawingCommand` / SVG contracts remain unchanged.
+
+## D43 — ConstructEd 2026 scope: reasoning checks, decoupled board seam, and doc consolidation
+
+Date: 2026-12-28. Status: accepted for planning; C0 completed, C1–C5 not yet implemented. Coding agent model: `Gemini Helium (High)` (exact build version unavailable).
+
+- **Decision:** Target ConstructEd 2026 with **C0–C5** ([ROADMAP.md](ROADMAP.md), [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md)):
+  1. Replace generic MCQ-style quiz ideas with a **Reasoning Check** (*verdict + explanation*, **"Spot the Flaw"** comparison, optional confidence tag, visual counterexample repair, unseen transfer card, and an evidence-linked **Learning Receipt** with no invented % scores).
+  2. Reuse the existing interrupt-and-resume classroom for a **board-grounded doubt sidebar** with quick doubt chips and visible **English / Hinglish / Hindi** switching, strictly separating doubts from assessed answers.
+  3. Build a time-boxed **thesis-first landing page** reusing `apps/web/src/features/stageshow/` rather than designing new marketing illustrations or pulling in new UI/graph dependencies.
+  4. Keep all prompts, rubric logic, attempts, misconception state, and receipts **decoupled from the SVG whiteboard** (communicating only through semantic scene IDs/commands) so the whiteboard engine can be replaced after the hackathon without rewriting core learning logic.
+  5. Remove obsolete untracked `docs/phased-model-roadmap.md` (0 incoming references, superseded Dec 23–28 schedule) while retaining all referenced baseline docs describing existing ChalkTalk functionality (`8e6b7cd`).
+- **Alternatives rejected:** building a generic chat + MCQ score app (conflicts with ConstructEd's *"build beyond the right answer"* thesis and 25% originality weight); replacing the SVG whiteboard during the ~33-hour sprint (high regression risk); adding a database/auth/graph library (unneeded for hackathon MVP); deleting referenced baseline docs (would lose verified constraints for the existing code).
+- **Consequences:** keeps implementation minimal, additive, and reversible; preserves keyless Demo mode as a first-class judge path; defers whiteboard replacement, extra subjects, and persistent storage past ConstructEd.
+- **Affected contracts (planned in C1–C4, none changed yet):** additive nullable `practice` view/rubric fields across `apps/api/app/schemas/teaching.py`, `contracts/*.json`, and `apps/web/src/features/session/schema.ts`.
+
 ## D42 - Keyless local Compose packaging for submission
 
 Date: 2026-11-30. Status: implemented and verified with absent and example environment files.
@@ -150,38 +180,6 @@ Product modes are English, Hindi and Hinglish. Choose actual Gemini model, Sarva
 
 Evidence: at least three curated utterances per language, original/normalized alignment samples, actual browser playback/duration comparison and recorded failure behavior. If a combination fails, change model/voice/configuration and document limitations; do not silently drop a required language.
 
-## D10 — Text-PDF RAG and embeddings
-
-Status: **superseded for the MVP by D21**; PyMuPDF remains selected.
-
-Original proposal: PyMuPDF extraction plus Qdrant/embeddings for page-aware retrieval. The user's refined MVP explicitly removes the vector database prerequisite in favor of session-owned in-memory chunks and simple retrieval. Do not implement this original infrastructure plan. Sending entire PDFs on every turn or adding an orchestration framework remains unnecessary.
-
-Consequence: scanned PDFs and visual diagram extraction are unsupported initially. Citation validation checks retrieved provenance; content faithfulness still needs evaluation. Confirm PyMuPDF licensing suitability for intended distribution during setup/release review.
-
-## D11 — Simulation registry
-
-Status: **optional/deferred simulation; accepted deterministic/no-code constraint**.
-
-First simulation is projectile motion without drag. Fixed-step animation and analytical/reference calculations use bounded parameters. LLM selects a registered type and values. Alternative: generated simulation source or an arbitrary expression language. Rejected because execution safety and correctness are harder than a narrow useful demo.
-
-Consequence: new simulations require implementation/tests; simulation controls interrupt active teaching to avoid context races.
-
-## D12 — Student drawing interpretation
-
-Status: **deferred from the hackathon MVP**; no assessment integration authorized by this task.
-
-If student input/assessment is later requested, preserve attributed IDs and prefer constrained deterministic feedback before broader vision interpretation. Do not add advanced handwriting/drawing assessment, vision adapters or evaluation infrastructure before the core bilingual adaptive tutor is reliable.
-
-Alternative: claim general handwriting/math recognition from raw stroke coordinates. Rejected as unverified. The UI must state supported feedback scope and express uncertainty for unsupported work.
-
-## D13 — Deployment, access, spending and durability
-
-Status: **open before deployment**, local controlled demo is proposed.
-
-Choose hosting, HTTPS/proxy strategy, temporary audio storage, spend cap and retention/access expectations before deployment. Qdrant, authentication and persistent user databases remain deferred; prefer controlled-demo access over introducing that infrastructure. A local single-process design cannot simply be moved to multiple ephemeral workers. No deployment/publication is authorized by this refinement task.
-
-Resolve with actual constraints and update the storage/API decisions before publishing. Do not introduce full production infrastructure solely for a hypothetical future host.
-
 ## D14 — Versions, rendering and media tooling
 
 Status: **rendering resolved at M1**; media/provider tooling remains open for M3.
@@ -249,16 +247,6 @@ Audit found existing IDs, revisions, author/source attribution, order, bounds, g
 Alternative: introduce a parallel semantic database, new command family or automatic meaning inference for old fixtures. Rejected as unnecessary and prone to drift. Labels/roles are required when semantic metadata is supplied, but generic legacy commands remain valid. Future M2 teaching must annotate relevant objects and clarify missing/ambiguous meaning. Descriptive links do not prove a valid tree; traversal/cycle checks are future resolver work.
 
 Deletion prunes links on affected survivors and increments their object revisions once, while the board increments once per command. Explicit semantic null clears meaning; omission preserves it. Full snapshots already carry the new field. Unknown/self/duplicate links are rejected, not silently repaired. Source/identity/geometry are unchanged.
-
-## D21 — Session-memory PDFs and explicit keyless demonstration
-
-Status: **accepted refined direction; implementation planned at M2–M6**.
-
-Keep PyMuPDF but store page-aware chunks in session-owned memory, with requested-document filtering, simple ranked text retrieval and English academic-term query expansion for Hindi/Hinglish questions. Qdrant and an embedding service are not prerequisites. Evaluate in-memory embeddings only after retrieval evidence demonstrates a need. Delete temporary PDFs after parsing and all chunks on session expiry/deletion/restart.
-
-Keep a clearly labeled demo mode without secret keys: fixture segments, sample audio/alignment and scripted adaptive branches. Current fixture health/playground is only a foundation, not finished spoken/adaptive teaching. Never silently replace live output or claim prerecorded transcription was recognized live.
-
-Consequence: process restart loses documents, learner state and conversations; this is acceptable for the controlled hackathon MVP and must be visible. No authentication, persistent user database, complex queues or optional simulation/assessment work is required before the core teaching gate.
 
 ## D22 — M2 text delivery, bounded evidence and provider boundary
 
