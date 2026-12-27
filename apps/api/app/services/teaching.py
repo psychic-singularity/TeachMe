@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.board.reducer import CREATE_TYPES, canonical, empty_board, execute_commands, prune_layout
+from app.providers.freeai import FreeAIPlanner
 from app.providers.openrouter import OpenRouterPlanner
 from app.providers.teaching import GeminiPlanner, ProviderFailure, fixture_plan, repair_feedback
 from app.providers.teaching_examples import lesson_for_question
@@ -103,6 +104,8 @@ class TeachingService:
         self.planner = planner or (
             OpenRouterPlanner(settings)
             if settings.teaching_provider == "openrouter"
+            else FreeAIPlanner(settings)
+            if settings.teaching_provider == "freeai"
             else GeminiPlanner(settings)
         )
         self.sessions, self.creations = {}, {}

@@ -2,6 +2,14 @@
 
 *Prior decisions for out-of-scope previous-project features (PDF RAG, simulations, handwriting assessment, early deployment notes) were removed from this file and remain in git history at commit `8e6b7cd`.*
 
+## D45 — Optional FreeAI.com teaching provider reusing OpenRouterPlanner
+
+Date: 2026-12-28. Status: implemented with mocked-transport tests; live compatibility unverified without `FREEAI_API_KEY`.
+
+- **Decision:** Add `TEACHING_PROVIDER=freeai` via `FreeAIPlanner(OpenRouterPlanner)` pointing at `https://www.freeai.com/api/v1/chat/completions` (`FREEAI_API_KEY`, `FREEAI_MODEL` default `auto/chat:free`, validated HTTPS `FREEAI_BASE_URL`). Parameterize endpoint/key/provider label on `OpenRouterPlanner` and omit OpenRouter-only `provider`/`reasoning` keys when `include_openrouter_controls=False`.
+- **Alternatives rejected:** duplicating the 764-line planner module; silently falling back between OpenRouter, FreeAI, and fixture mode.
+- **Residual risk:** FreeAI's live `response_format: json_schema` strict support varies across dynamic free models and is unverified until tested with a real key.
+
 ## D44 — React Flow (`@xyflow/react`) + `dagre` flowchart board driven by `FlowchartSpec`
 
 Date: 2026-12-28. Status: accepted by explicit user decision; not yet implemented (planned in **C1–C2**). Coding agent model: `Gemini Helium (High)` (exact build version unavailable).

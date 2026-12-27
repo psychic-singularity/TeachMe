@@ -12,6 +12,9 @@ services:
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3.5-lightning}
       OPENROUTER_UPSTREAM: ${OPENROUTER_UPSTREAM:-Fireworks}
       OPENROUTER_REASONING: ${OPENROUTER_REASONING:-disabled}
+      FREEAI_API_KEY: ${FREEAI_API_KEY:-}
+      FREEAI_MODEL: ${FREEAI_MODEL:-auto/chat:free}
+      FREEAI_BASE_URL: ${FREEAI_BASE_URL:-https://www.freeai.com/api/v1}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}

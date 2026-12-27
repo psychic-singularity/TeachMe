@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { Whiteboard } from "@/features/board/whiteboard";
+import { FlowchartBoard } from "@/features/board/flowchart-board";
 import { createSessionStore } from "./store";
 import type { Preferences } from "./schema";
+import type { PracticeConfidence } from "./practice-schema";
 import { VoiceInput } from "@/features/voice/voice-input";
 import { TeachingAudio } from "@/features/voice/teaching-audio";
 import { BackendStatus } from "@/components/backend-status";
@@ -18,8 +20,10 @@ export function TeachingClassroom() {
   const [question, setQuestion] = useState("Explain binary tree");
   const [topic, setTopic] = useState("");
   const [separateFor, setSeparateFor] = useState<string | null>(null);
+  const [confidence, setConfidence] = useState<PracticeConfidence | null>(null);
   const [showPreview, setShowPreview] = useState(true);
   const pendingCheck = state.session?.pendingCheckId ?? null;
+  const practice = state.session?.practice ?? null;
   const replyTo =
     pendingCheck !== separateFor && !topic.trim() ? pendingCheck : null;
   const [preferences, setPreferences] = useState<Preferences>({
@@ -27,6 +31,19 @@ export function TeachingClassroom() {
     pace: "normal",
     captionsEnabled: true,
   });
+  const activeLanguage = state.session?.language ?? preferences.language;
+  const switchLanguage = (language: Preferences["language"]) => {
+    const nextPrefs = { ...preferences, language };
+    setPreferences(nextPrefs);
+    if (
+      state.session &&
+      !state.session.activeTurnId &&
+      !state.busy &&
+      !state.retry
+    ) {
+      void state.preferences(nextPrefs);
+    }
+  };
   const [pollError, setPollError] = useState<string | null>(null);
   const [speakAutomatically, setSpeakAutomatically] = useState(true);
   const turnId = state.turn?.turnId;
@@ -227,11 +244,36 @@ export function TeachingClassroom() {
       <div className="classroom-workspace">
         <main className="board-workspace">
           <div className="board-context">
-            <span className="eyebrow">LEARN BY SEEING</span>
+            <span className="eyebrow">
+              {practice ? "REASONING CHECK" : "LEARN BY SEEING"}
+            </span>
             <span className="board-objective">
               {state.session?.lesson?.learningObjectives[0] ??
                 "One idea at a time. Ask, listen, explore."}
             </span>
+            <div
+              className="lang-toggle"
+              role="group"
+              aria-label="Explanation language"
+            >
+              {(
+                [
+                  ["en", "English"],
+                  ["hinglish", "Hinglish"],
+                  ["hi", "हिंदी"],
+                ] as const
+              ).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  data-active={activeLanguage === code ? "true" : undefined}
+                  disabled={waiting || locked}
+                  onClick={() => switchLanguage(code)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {!state.session?.messages.length && !state.turn && !showPreview && (
               <button
                 type="button"
@@ -243,7 +285,20 @@ export function TeachingClassroom() {
             )}
           </div>
           <div className="board-stage-shell">
-            <Whiteboard store={state.board} />
+            {practice?.flowchart ? (
+              <FlowchartBoard
+                spec={practice.flowchart}
+                onNodeSelect={(node) => {
+                  setSeparateFor(pendingCheck);
+                  setTopic("");
+                  setQuestion(
+                    `Explain node "${node.label}" — why is it here?`,
+                  );
+                }}
+              />
+            ) : (
+              <Whiteboard store={state.board} />
+            )}
             {!state.session?.messages.length && !state.turn && showPreview && (
               <div className="board-preview-overlay">
                 <ClassroomWalkthroughStage
@@ -255,6 +310,19 @@ export function TeachingClassroom() {
           {!state.session?.messages.length && (
             <div className="lesson-suggestions" aria-label="Demo examples">
               <span>Try a lesson</span>
+              <button
+                type="button"
+                className="practice-launch-btn"
+                disabled={locked}
+                onClick={() => {
+                  setSeparateFor(null);
+                  setConfidence(null);
+                  setQuestion("");
+                  void state.start(preferences, "binary_tree_v1");
+                }}
+              >
+                Try Reasoning Check
+              </button>
               {[
                 "Explain binary search in Hinglish",
                 "Explain DFS using a small graph",
@@ -350,21 +418,152 @@ export function TeachingClassroom() {
             )}
           </div>
           <div className="question-composer">
-            {replyTo && (
-              <p>
-                Answering:{" "}
-                {
-                  state.session?.messages.find(
-                    (message) => message.id === replyTo,
-                  )?.check
-                }{" "}
+            {practice?.spotTheFlaw && (
+              <div className="spot-flaw-card" aria-label="Spot the flaw">
+                <p className="spot-flaw-title">
+                  {practice.spotTheFlaw.question}
+                </p>
+                <div className="spot-flaw-grid">
+                  {practice.spotTheFlaw.options.map((opt) => (
+                    <div key={opt.id} className="spot-flaw-option">
+                      <strong>
+                        {opt.studentLabel}: &ldquo;{opt.verdict}&rdquo;
+                      </strong>
+                      <span>{opt.explanation}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {state.session && (
+              <div className="doubt-chips" aria-label="Ask about this board">
+                {[
+                  ["Explain this diagram", "Explain this diagram simply."],
+                  ["Give counterexample", "Give me a counterexample here."],
+                  [
+                    "Simple Hinglish",
+                    "Explain this step simply in Hinglish.",
+                  ],
+                ].map(([label, prompt]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      setSeparateFor(pendingCheck);
+                      setTopic("");
+                      setQuestion(prompt);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {next && practice && (
+              <div className="practice-deliver-row">
+                <span>Feedback is ready.</span>
                 <button
-                  className="underline"
-                  onClick={() => setSeparateFor(pendingCheck)}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => void store.getState().deliver()}
                 >
-                  Ask a separate question
+                  Show tutor feedback
                 </button>
-              </p>
+              </div>
+            )}
+            {replyTo && (
+              <div className="answer-mode-bar">
+                <span className="mode-pill mode-pill--assessed">
+                  {practice ? "Assessed answer" : "Answering"}
+                </span>
+                <span className="answer-prompt-preview">
+                  {
+                    state.session?.messages.find(
+                      (message) => message.id === replyTo,
+                    )?.check
+                  }
+                </span>
+                <div className="answer-mode-actions">
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => setSeparateFor(pendingCheck)}
+                  >
+                    Ask a separate question
+                  </button>
+                  {practice &&
+                    practice.phase !== "completed" &&
+                    practice.phase !== "skipped" && (
+                      <button
+                        type="button"
+                        className="underline"
+                        disabled={waiting || locked}
+                        onClick={() => void store.getState().skipPractice()}
+                      >
+                        Skip check
+                      </button>
+                    )}
+                </div>
+              </div>
+            )}
+            {!replyTo &&
+              pendingCheck &&
+              practice &&
+              practice.phase !== "completed" &&
+              practice.phase !== "skipped" && (
+                <div className="answer-mode-bar">
+                  <span className="mode-pill mode-pill--doubt">
+                    Free doubt · not graded
+                  </span>
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      setSeparateFor(null);
+                      setTopic("");
+                    }}
+                  >
+                    Back to check
+                  </button>
+                </div>
+              )}
+            {replyTo && practice && (
+              <div className="confidence-row" role="group" aria-label="Confidence">
+                <span>Confidence:</span>
+                {(
+                  [
+                    ["guessing", "Guessing"],
+                    ["sure", "Sure"],
+                    ["certain", "Certain"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    data-active={confidence === value ? "true" : undefined}
+                    onClick={() =>
+                      setConfidence((cur) => (cur === value ? null : value))
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {replyTo && practice && practice.supportedExamples.length > 0 && (
+              <div className="example-chips" aria-label="Demo example answers">
+                <span>Demo examples:</span>
+                {practice.supportedExamples.slice(0, 3).map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => setQuestion(example)}
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
             )}
             <form
               className="flex gap-3"
@@ -376,12 +575,17 @@ export function TeachingClassroom() {
                     ...(topic.trim() ? { topic: topic.trim() } : {}),
                     intent: replyTo ? "answer" : "question",
                     ...(replyTo ? { responseToMessageId: replyTo } : {}),
+                    ...(replyTo && practice && confidence
+                      ? { confidence }
+                      : {}),
                   })
                   .then(() => {
-                    if (!store.getState().error)
+                    if (!store.getState().error) {
                       setQuestion((current) =>
                         current === submitted ? "" : current,
                       );
+                      setConfidence(null);
+                    }
                   });
               }}
             >

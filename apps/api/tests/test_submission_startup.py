@@ -38,7 +38,7 @@ def test_keyless_startup_and_explicit_missing_key_messages(tmp_path, source):
         assert client.get("/api/v1/health").status_code == 200
 
 
-@pytest.mark.parametrize("provider", ["openrouter", "gemini"])
+@pytest.mark.parametrize("provider", ["openrouter", "freeai", "gemini"])
 def test_live_teaching_without_a_key_reports_configuration_not_a_crash(provider):
     with TestClient(
         create_app(Settings(_env_file=None, app_mode="live", teaching_provider=provider))

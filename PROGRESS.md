@@ -2,7 +2,43 @@
 
 Last updated: 2026-12-28.
 
-## C1 — `FlowchartSpec` & Reasoning Check backend contract — 2026-12-28 (current)
+## C2 — React Flow board (`@xyflow/react` + `dagre`) & doubt UX — 2026-12-28 (current)
+
+Scope: installed & locked `@xyflow/react@13.1.0` and `@dagrejs/dagre@3.1.5` (`apps/web/package.json` + `package-lock.json`), built the deterministic Flowchart board, and wired Reasoning Check entry, clickable-node doubts, language toggle, confidence buttons, `"Spot the Flaw"` card, demo example chips, and skip/deliver controls into `classroom.tsx`. Legacy SVG `Whiteboard` and `visual_compiler.py` remain untouched.
+
+### Delivered
+
+- **FreeAI `.env` configured (secret not logged):** wrote `FREEAI_BASE_URL`, `FREEAI_API_KEY`, and `FREEAI_MODEL=auto/coding:free` into gitignored `.env` (`.gitignore:5:**/.env`). Existing `.env` keys preserved; `TEACHING_PROVIDER` is not yet set in `.env`, so backend still defaults to `openrouter` until set to `freeai`.
+- **Deterministic layout helper:** [flowchart-layout.ts](apps/web/src/features/board/flowchart-layout.ts) lays out `FlowchartSpec` (`TB`/`LR`) via `@dagrejs/dagre` with fixed node sizing and `smoothstep` edges, preserving stable IDs.
+- **Interactive React Flow board:** [flowchart-board.tsx](apps/web/src/features/board/flowchart-board.tsx) renders node kinds (`start_end`, `step`, `decision`, `note`), accessible state badges (`Focus`, `Valid`, `Issue`, `New`), auto `fitView`, and **click-node → Ask about this node** switching cleanly into free-doubt mode.
+- **Classroom & store UX:** [store.ts](apps/web/src/features/session/store.ts) (`start(p, practiceId?)`, `confidence` option, `skipPractice()`), [classroom.tsx](apps/web/src/features/session/classroom.tsx) (1-click **Try Reasoning Check**, visible **English / Hinglish / हिंदी** switch, **Ask about this board** chips, **Spot the Flaw** card, *Assessed answer* vs *Free doubt · not graded* badges, **Guessing / Sure / Certain** confidence tag, fixture example chips, **Skip check**, and **Show tutor feedback** button), and cohesive light-indigo + mobile CSS in `globals.css`.
+- **Tests:** [flowchart-layout.test.ts](apps/web/src/features/board/flowchart-layout.test.ts) (4 tests proving deterministic, non-overlapping layout across all 3 `binary_tree_v1` stages and `D` placed below `B`).
+
+### Verification executed
+
+- `vitest run` (`@chalktalk/web`) — **16 passed | 1 skipped test files; 206 passed | 1 skipped tests.**
+- `npm run typecheck` — **passed.**
+- `eslint . --max-warnings 0` (`@chalktalk/web`) — **passed.**
+- `npm run build` (Next.js 16.4.6 Turbopack) — **compiled & prerendered cleanly.**
+- **Not run:** Playwright E2E against the new React Flow UI (planned in C5 / next check), live FreeAI API call, and independent code review (pending).
+
+### Exact next task
+
+Start **C3** (thesis-first landing page reusing `apps/web/src/features/stageshow/` with 1-click **Try Demo** and **Ask Your Own Topic** CTAs), or verify **C2** interactively in the browser first.
+
+---
+
+## FreeAI.com provider support — 2026-12-28 (implemented, uncommitted)
+
+Added optional `TEACHING_PROVIDER=freeai` using FreeAI.com's OpenAI-compatible Chat Completions endpoint (`https://www.freeai.com/api/v1/chat/completions`), reusing `OpenRouterPlanner` validation, repair, timeout, and size bounds without sending OpenRouter-only `provider`/`reasoning` fields.
+
+- Changed: `apps/api/app/config.py` (`FREEAI_API_KEY`, `FREEAI_MODEL` default `auto/chat:free`, HTTPS-only `FREEAI_BASE_URL`), `apps/api/app/providers/openrouter.py` (parameterized provider name/endpoint/key/OpenRouter controls), `apps/api/app/providers/freeai.py` (`FreeAIPlanner`), `apps/api/app/services/teaching.py`, `.env.example`, `compose.yaml`.
+- Tests: `apps/api/tests/test_freeai.py` (**4 passed**), `test_submission_startup.py` (parametrized with `freeai`), `test_openrouter.py`, `test_practice.py`, `test_health.py` (**77 passed, 1 skipped** prior to fixing mock payload in `test_freeai.py`, which now passes 4/4), `ruff check` passed.
+- Unverified: live `freeai.com` API compatibility (including strict `response_format: json_schema` support on `auto/*:free` vs named models) requires a real `FREEAI_API_KEY`.
+
+---
+
+## C1 — `FlowchartSpec` & Reasoning Check backend contract — 2026-12-28 (committed `7258979`)
 
 Scope: additive backend + shared contract + Zod parity for ConstructEd **C1** (`D43`/`D44`). Zero changes to `visual_compiler.py`, legacy SVG rendering, React components, npm/uv lockfiles, or `.env`.
 

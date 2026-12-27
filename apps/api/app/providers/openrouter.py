@@ -196,10 +196,10 @@ def compile_visual_batch(raw, *, contextual_doubt=False):
     return json.dumps(plan, ensure_ascii=False)
 
 
-def http_failure(status):
+def http_failure(status, provider="OpenRouter", key_env="OPENROUTER_API_KEY"):
     hints = {
         400: "rejected the model/schema request; check structured-output compatibility",
-        401: "rejected OPENROUTER_API_KEY; check the server-only key",
+        401: f"rejected {key_env}; check the server-only key",
         402: "has insufficient credits; add credits or check the account limit",
         403: "denied access; check account/model permissions",
         404: "could not find the configured model or endpoint",
@@ -208,17 +208,19 @@ def http_failure(status):
         429: "is rate limited; wait and retry the turn",
     }
     hint = hints.get(status, "provider request failed; retry shortly")
-    return ProviderFailure(f"OpenRouter HTTP {status}: {hint}.")
+    return ProviderFailure(f"{provider} HTTP {status}: {hint}.")
 
 
-def completion_text(body):
+def completion_text(body, provider="OpenRouter", key_env="OPENROUTER_API_KEY"):
     if body.get("error"):
         code = body["error"].get("code", 502)
-        raise http_failure(code if isinstance(code, int) else 502)
+        raise http_failure(
+            code if isinstance(code, int) else 502, provider=provider, key_env=key_env
+        )
     choices = body.get("choices", [])
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise ProviderFailure(
-            "OpenRouter returned an invalid completion envelope; expected one teaching response. "
+            f"{provider} returned an invalid completion envelope; expected one teaching response. "
             "Retry the step."
         )
     reason = choices[0].get("finish_reason")
@@ -240,27 +242,42 @@ def completion_text(body):
             else ""
         )
         raise ProviderFailure(
-            f"OpenRouter {hint} (finish_reason={safe_reason}{count}). Retry the step."
+            f"{provider} {hint} (finish_reason={safe_reason}{count}). Retry the step."
         )
     message = choices[0].get("message", {})
     if not isinstance(message, dict):
-        raise ProviderFailure("OpenRouter returned an invalid teaching message. Retry the step.")
+        raise ProviderFailure(f"{provider} returned an invalid teaching message. Retry the step.")
     text = message.get("content")
     if message.get("refusal") or not isinstance(text, str) or not text.strip():
-        raise ProviderFailure("OpenRouter returned no teaching text or refused the request.")
+        raise ProviderFailure(f"{provider} returned no teaching text or refused the request.")
     return text
 
 
 class OpenRouterPlanner(BoundedPlanner):
     name = "OpenRouter"
+    endpoint = "https://openrouter.ai/api/v1/chat/completions"
+    key_attr = "openrouter_api_key"
+    key_env = "OPENROUTER_API_KEY"
+    model_attr = "openrouter_model"
+    include_openrouter_controls = True
+
+    def _endpoint(self):
+        return self.endpoint
+
+    def _api_key(self):
+        return getattr(self.settings, self.key_attr)
+
+    def _model(self):
+        return getattr(self.settings, self.model_attr)
 
     def _request(self, payload):
+        api_key = self._api_key()
         request = Request(
-            "https://openrouter.ai/api/v1/chat/completions",
+            self._endpoint(),
             data=json.dumps(payload).encode(),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + self.settings.openrouter_api_key.get_secret_value(),
+                "Authorization": "Bearer " + api_key.get_secret_value(),
             },
         )
         try:
@@ -268,13 +285,13 @@ class OpenRouterPlanner(BoundedPlanner):
                 raw = response.read(262145)
         except HTTPError as error:
             # Never return/log the response body: upstream errors can echo prompts or keys.
-            raise http_failure(error.code) from None
+            raise http_failure(error.code, provider=self.name, key_env=self.key_env) from None
         except (TimeoutError, URLError):
             raise ProviderFailure(
-                "OpenRouter connection failed or timed out. Check connectivity and retry."
+                f"{self.name} connection failed or timed out. Check connectivity and retry."
             ) from None
         if len(raw) > 262144:
-            raise ProviderFailure("OpenRouter response exceeded the 256 KiB limit.")
+            raise ProviderFailure(f"{self.name} response exceeded the 256 KiB limit.")
         body = json.loads(raw)
         if self.settings.teaching_diagnostics:
             choices = body.get("choices")
@@ -300,16 +317,13 @@ class OpenRouterPlanner(BoundedPlanner):
                 if type(tokens) is int and 0 <= tokens <= 1_000_000_000
                 else None,
             )
-        return completion_text(body)
+        return completion_text(body, provider=self.name, key_env=self.key_env)
 
     def _next(self, context, validate, *, board=None):
-        if (
-            not self.settings.openrouter_api_key
-            or not self.settings.openrouter_api_key.get_secret_value().strip()
-        ):
+        api_key = self._api_key()
+        if not api_key or not api_key.get_secret_value().strip():
             raise ProviderFailure(
-                "Live teaching key not set (OPENROUTER_API_KEY). "
-                "Configure it or use APP_MODE=fixture."
+                f"Live teaching key not set ({self.key_env}). Configure it or use APP_MODE=fixture."
             )
         schema = provider_schema()
         # Wire defaults keep legacy clients compatible; live generation must emit intent/cues.
@@ -515,7 +529,7 @@ class OpenRouterPlanner(BoundedPlanner):
 
         def payload(prompt):
             request = {
-                "model": self.settings.openrouter_model,
+                "model": self._model(),
                 "messages": [
                     {
                         "role": "system",
@@ -621,19 +635,22 @@ class OpenRouterPlanner(BoundedPlanner):
                         "schema": schema,
                     },
                 },
-                "provider": {
-                    "require_parameters": True,
-                    "allow_fallbacks": False,
-                },
                 "temperature": 0.2,
                 "max_tokens": 8192,
                 # Keep the bounded budget for the short teaching JSON, not optional thinking.
                 "stream": False,
             }
-            if self.settings.openrouter_upstream != "auto":
-                request["provider"]["order"] = [self.settings.openrouter_upstream]
-            if self.settings.openrouter_reasoning != "default":
-                request["reasoning"] = {"enabled": self.settings.openrouter_reasoning == "enabled"}
+            if self.include_openrouter_controls:
+                request["provider"] = {
+                    "require_parameters": True,
+                    "allow_fallbacks": False,
+                }
+                if self.settings.openrouter_upstream != "auto":
+                    request["provider"]["order"] = [self.settings.openrouter_upstream]
+                if self.settings.openrouter_reasoning != "default":
+                    request["reasoning"] = {
+                        "enabled": self.settings.openrouter_reasoning == "enabled"
+                    }
             if graph_mode:
                 request["messages"][0]["content"] = (
                     VISUAL_TEACHING_POLICY
@@ -760,5 +777,5 @@ class OpenRouterPlanner(BoundedPlanner):
             compile_output,
             prompt_context,
             diagnostics=self.settings.teaching_diagnostics,
-            diagnostic_secrets=(self.settings.openrouter_api_key.get_secret_value(),),
+            diagnostic_secrets=(api_key.get_secret_value(),),
         )

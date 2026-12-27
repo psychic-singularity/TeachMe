@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     )
 
     app_mode: Literal["fixture", "live"] = "fixture"
-    teaching_provider: Literal["openrouter", "gemini"] = "openrouter"
+    teaching_provider: Literal["openrouter", "gemini", "freeai"] = "openrouter"
     teaching_diagnostics: bool = False
     openrouter_api_key: SecretStr | None = None
     openrouter_model: str = Field(
@@ -28,6 +28,13 @@ class Settings(BaseSettings):
         pattern=r"^[A-Za-z0-9][A-Za-z0-9 ./_-]*$",
     )
     openrouter_reasoning: Literal["disabled", "enabled", "default"] = "disabled"
+    freeai_api_key: SecretStr | None = None
+    freeai_model: str = Field(
+        default="auto/chat:free",
+        max_length=160,
+        pattern=r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._:-]*$",
+    )
+    freeai_base_url: str = Field(default="https://www.freeai.com/api/v1", max_length=200)
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
     sarvam_api_key: SecretStr | None = None
@@ -45,6 +52,21 @@ class Settings(BaseSettings):
     def optional_voice(cls, value):
         # A copied, unconfigured .env.example must still support keyless text teaching.
         return value.strip() or None if isinstance(value, str) else value
+
+    @field_validator("freeai_base_url")
+    @classmethod
+    def validate_freeai_base_url(cls, value: str) -> str:
+        parsed = urlsplit(value.strip())
+        if (
+            parsed.scheme != "https"
+            or not parsed.netloc
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+            or parsed.password
+        ):
+            raise ValueError("FREEAI_BASE_URL must be an HTTPS URL without query or credentials")
+        return value.strip().rstrip("/")
 
     @field_validator("cors_allowed_origins")
     @classmethod

@@ -1018,3 +1018,266 @@ input[type="checkbox"] {
     animation: none;
   }
 }
+
+/* --- C2: React Flow FlowchartBoard & ConstructEd doubt/check UX --- */
+.flowchart-board {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  background: #faf9f6;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #d9ddef;
+}
+.flowchart-canvas {
+  flex: 1;
+  min-height: 310px;
+}
+.flowchart-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  color: #303754;
+  background: #eef0fa;
+  border-top: 1px solid #d9ddef;
+}
+.flowchart-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #4f46e5;
+  white-space: nowrap;
+}
+.fc-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 168px;
+  min-height: 54px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd2e8;
+  background: #ffffff;
+  color: #1e2438;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(30, 36, 56, 0.06);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.fc-node:hover,
+.fc-node:focus-visible {
+  border-color: #4f46e5;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.16);
+  outline: none;
+}
+.fc-node--start_end {
+  border-radius: 999px;
+}
+.fc-node--decision {
+  border-style: dashed;
+  border-width: 2px;
+}
+.fc-node--note {
+  background: #fefce8;
+  border-color: #eab308;
+}
+.fc-state--focus {
+  border-color: #4f46e5;
+  background: #eef2ff;
+  color: #312e81;
+}
+.fc-state--valid {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
+}
+.fc-state--error {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.fc-state--added {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #92400e;
+}
+.fc-state--muted {
+  opacity: 0.55;
+}
+.fc-node-badge {
+  margin-top: 2px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+.fc-handle {
+  opacity: 0;
+  width: 6px;
+  height: 6px;
+}
+.fc-edge--added path {
+  stroke: #d97706;
+  stroke-width: 2.2px;
+}
+.fc-edge--focus path {
+  stroke: #4f46e5;
+  stroke-width: 2.2px;
+}
+.fc-edge--valid path {
+  stroke: #059669;
+}
+.fc-edge--error path {
+  stroke: #dc2626;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #e9ecf8;
+  margin-left: auto;
+}
+.lang-toggle button {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 6px;
+  color: #3d4466;
+}
+.lang-toggle button[data-active="true"] {
+  background: #4f46e5;
+  color: #ffffff;
+}
+.practice-launch-btn {
+  border-color: #4f46e5 !important;
+  color: #3730a3 !important;
+  background: #eef2ff !important;
+  font-weight: 600;
+}
+.spot-flaw-card {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  font-size: 0.78rem;
+}
+.spot-flaw-title {
+  font-weight: 700;
+  color: #312e81;
+  margin-bottom: 6px;
+}
+.spot-flaw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.spot-flaw-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d9def5;
+  color: #1e2438;
+}
+.doubt-chips,
+.confidence-row,
+.example-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+}
+.doubt-chips button,
+.confidence-row button,
+.example-chips button {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #cfd5eb;
+  background: #ffffff;
+  color: #2c3352;
+  cursor: pointer;
+}
+.confidence-row button[data-active="true"] {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+.answer-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.76rem;
+}
+.answer-mode-actions {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.answer-prompt-preview {
+  color: #303754;
+}
+.mode-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.mode-pill--assessed {
+  background: #fef3c7;
+  color: #92400e;
+}
+.mode-pill--doubt {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.practice-deliver-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  font-size: 0.78rem;
+  color: #065f46;
+}
+.practice-deliver-row button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #059669;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .spot-flaw-grid {
+    grid-template-columns: 1fr;
+  }
+  .lang-toggle {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-node {
+    transition: none;
+  }
+}

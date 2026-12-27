@@ -14,6 +14,10 @@ import {
 } from "./schema";
 import { PipelineMetrics } from "../voice/metrics";
 import {
+  practiceSkipSchema,
+  type PracticeConfidence,
+} from "./practice-schema";
+import {
   transition,
   type PlaybackController,
   type PlaybackSnapshot,
@@ -25,6 +29,7 @@ export type QuestionOptions = {
   intent?: "auto" | "question" | "answer";
   topic?: string;
   responseToMessageId?: string;
+  confidence?: PracticeConfidence;
   documentContext?: z.input<typeof documentExcerptSchema>[];
 };
 
@@ -109,7 +114,8 @@ export function createSessionStore() {
     busy: boolean;
     error: string | null;
     retry: (() => Promise<void>) | null;
-    start: (p: Preferences) => Promise<void>;
+    start: (p: Preferences, practiceId?: "binary_tree_v1") => Promise<void>;
+    skipPractice: () => Promise<void>;
     ask: (question: string, options?: QuestionOptions) => Promise<void>;
     deliver: () => Promise<void>;
     preferences: (p: Preferences) => Promise<void>;
@@ -386,7 +392,7 @@ export function createSessionStore() {
           pendingQuestionRequestId = undefined;
         });
       },
-      start: async (p) => {
+      start: async (p, practiceId) => {
         if (
           get().session?.activeTurnId ||
           pendingQuestionRequestId ||
@@ -403,12 +409,30 @@ export function createSessionStore() {
         invalidate();
         pendingQuestionRequestId = undefined;
         set({ busy: false, retry: null, capturing: false, phase: "IDLE" });
-        const body = { ...p, requestId: crypto.randomUUID() };
+        const body = {
+          ...p,
+          requestId: crypto.randomUUID(),
+          ...(practiceId ? { practiceId } : {}),
+        };
         await mutate(async () => {
           accept(await request("/sessions", sessionSchema, body));
           metrics.reset();
           observedTimings.clear();
           set({ turn: null });
+        });
+      },
+      skipPractice: async () => {
+        const s = get().session;
+        if (!s?.practice || get().busy || get().retry) return;
+        const body = practiceSkipSchema.parse({
+          requestId: crypto.randomUUID(),
+          baseRevision: s.boardRevision,
+          epoch: s.epoch,
+        });
+        await mutate(async () => {
+          accept(
+            await request(`/sessions/${s.id}/practice/skip`, sessionSchema, body),
+          );
         });
       },
       ask: async (question, options = {}) => {
