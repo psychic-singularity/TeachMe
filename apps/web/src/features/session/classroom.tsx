@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Whiteboard } from "@/features/board/whiteboard";
 import { FlowchartBoard } from "@/features/board/flowchart-board";
@@ -14,8 +14,13 @@ import Link from "next/link";
 import { PlaybackMetrics } from "@/features/voice/metrics-view";
 import { ClassroomWalkthroughStage } from "@/features/stageshow/classroom-preview";
 
-export function TeachingClassroom() {
+export function TeachingClassroom({
+  initialPractice,
+}: {
+  initialPractice?: "binary_tree_v1";
+} = {}) {
   const [store] = useState(createSessionStore);
+  const autoLaunched = useRef(false);
   const state = useStore(store);
   const [question, setQuestion] = useState("Explain binary tree");
   const [topic, setTopic] = useState("");
@@ -50,6 +55,14 @@ export function TeachingClassroom() {
   const status = state.turn?.status;
   const preparingIndex = state.turn?.preparingIndex;
   const missingFirst = !!state.turn && !state.turn.segments.length;
+  useEffect(() => {
+    if (!initialPractice || autoLaunched.current) return;
+    autoLaunched.current = true;
+    void store.getState().start(
+      { language: "hinglish", pace: "normal", captionsEnabled: true },
+      initialPractice,
+    );
+  }, [initialPractice, store]);
   useEffect(() => {
     if (
       !turnId ||

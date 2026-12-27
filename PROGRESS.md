@@ -2,7 +2,31 @@
 
 Last updated: 2026-12-28.
 
-## C2 — React Flow board (`@xyflow/react` + `dagre`) & doubt UX — 2026-12-28 (current)
+## C3 — Thesis-first landing page & `/learn` route — 2026-12-28 (current)
+
+Scope: moved `TeachingClassroom` to `/learn` (supporting `?practice=binary_tree_v1` 1-click auto-launch) and built the ConstructEd 2026 landing page at `/` with an animated `stageshow` hero (`ReasoningHeroStage`). Zero backend, contract, or dependency changes.
+
+### Delivered
+
+- **Stageshow hero (`ReasoningHeroStage`):** [reasoning-hero.tsx](apps/web/src/features/stageshow/reasoning-hero.tsx) + [reasoning-hero.css](apps/web/src/features/stageshow/reasoning-hero.css). Animated 5-beat loop (base tree `A → B, C` + two identical `"Yes"` answers → cursor clicks Student 1 → one-child counterexample `D` drops under `B` with `1 ≤ 2` → Learning Receipt satellite slides in), poster frame shows payoff, responsive `compact` layout below 560 px.
+- **Landing page (`/`):** [landing-page.tsx](apps/web/src/features/landing/landing-page.tsx) + [landing.css](apps/web/src/features/landing/landing.css) + [page.tsx](apps/web/src/app/page.tsx). Hero hook (*"Two students say 'Yes.' Only one understands why."*), **Try Demo — No API Key** (`/learn?practice=binary_tree_v1`), **Ask Your Own Topic** (`/learn`), 5-step flow strip, 3 ConstructEd thematic pillars, honest session-only footer, desktop + 390 px responsive styling, reduced-motion safe.
+- **Classroom route (`/learn`):** [learn/page.tsx](apps/web/src/app/learn/page.tsx) + `initialPractice` prop in [classroom.tsx](apps/web/src/features/session/classroom.tsx) with `useRef` StrictMode guard.
+
+### Verification executed
+
+- `npm run typecheck` — **passed.**
+- `eslint . --max-warnings 0` (`@chalktalk/web`) — **passed.**
+- `npm run build` (Next.js 16.4.6 Turbopack) — **passed** (`/` static, `/learn` dynamic).
+- `vitest run` (`@chalktalk/web`) — **16 passed | 1 skipped files; 206 passed | 1 skipped tests.**
+- **Not run / follow-up:** Playwright E2E and stageshow visual film/screenshot inspection pending (**C5**). Existing classroom E2E specs (`classroom`, `interruptions`, `pipeline-benchmark`, `polish`, `submission`, `teaching`, `tts`, `voice`) still call `page.goto("/")` and must be updated to `/learn` in **C5**. Independent review pending.
+
+### Exact next task
+
+Start **C4** (`learning-receipt.tsx`, 3–4 node prerequisite stepper, and optional strictly validated live OpenRouter/FreeAI `FlowchartSpec` + rubric observation).
+
+---
+
+## C2 — React Flow board (`@xyflow/react` + `dagre`) & doubt UX — 2026-12-28 (committed `e9094df`)
 
 Scope: installed & locked `@xyflow/react@13.1.0` and `@dagrejs/dagre@3.1.5` (`apps/web/package.json` + `package-lock.json`), built the deterministic Flowchart board, and wired Reasoning Check entry, clickable-node doubts, language toggle, confidence buttons, `"Spot the Flaw"` card, demo example chips, and skip/deliver controls into `classroom.tsx`. Legacy SVG `Whiteboard` and `visual_compiler.py` remain untouched.
 

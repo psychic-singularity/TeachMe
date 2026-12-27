@@ -1,5 +1,5 @@
-import { TeachingClassroom } from "@/features/session/classroom";
+import { LandingPage } from "@/features/landing/landing-page";
 
-export default function ClassroomPage() {
-  return <TeachingClassroom />;
+export default function HomePage() {
+  return <LandingPage />;
 }
