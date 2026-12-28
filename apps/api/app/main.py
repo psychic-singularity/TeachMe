@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.health import router as health_router
+from app.api.quick import router as quick_router
 from app.api.teaching import router as teaching_router
 from app.api.voice import router as voice_router
 from app.config import Settings
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["Server-Timing"],
     )
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(quick_router, prefix="/api/v1")
     app.include_router(teaching_router, prefix="/api/v1")
     app.include_router(voice_router, prefix="/api/voice")
     return app

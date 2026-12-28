@@ -17,7 +17,7 @@ test("MediaRecorder audio becomes an editable question and reaches teaching", as
     const request = route.request();
     expect(request.headers()["content-type"]).toContain("audio/webm");
     expect(request.postDataBuffer()!.length).toBeGreaterThan(100);
-    expect(request.url()).toContain("language=hinglish");
+    expect(request.url()).toContain("language=en");
     expect(request.headers()["api-subscription-key"]).toBeUndefined();
     uploaded = true;
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -30,7 +30,7 @@ test("MediaRecorder audio becomes an editable question and reaches teaching", as
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",
@@ -80,7 +80,7 @@ test("permission denial preserves working text fallback", async ({ page }) => {
       throw new DOMException("Denied", "NotAllowedError");
     };
   });
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",
@@ -127,7 +127,7 @@ test("silence errors and cancelled uploads leave typed draft intact", async ({
       })
       .catch(() => {});
   });
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",

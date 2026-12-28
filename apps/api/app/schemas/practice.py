@@ -48,6 +48,15 @@ class PracticeSkip(StrictModel):
     epoch: Revision
 
 
+class RubricObservation(StrictModel):
+    """Strict live-model observation validated before deterministic branching (C4)."""
+
+    verdict: Literal["correct", "incorrect", "unclear"]
+    reasoning: Literal["supported", "contradicted", "missing", "unclear"]
+    misconceptionCode: PracticeMisconceptionCode | None = None
+    evidenceQuote: Annotated[str, Field(min_length=1, max_length=500)]
+
+
 class SpotTheFlawOption(StrictModel):
     """Public student comparison option — intentionally omits answer correctness."""
 

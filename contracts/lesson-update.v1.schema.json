@@ -2802,7 +2802,7 @@
           "default": null
         },
         "language": {
-          "default": "hinglish",
+          "default": "en",
           "enum": [
             "en",
             "hi",

@@ -64,7 +64,7 @@ test("audio restriction recovery, real MP3 playback and ordered whole-step deliv
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",
@@ -130,7 +130,7 @@ test("synthesis failure leaves text-only teaching usable", async ({ page }) => {
       },
     }),
   );
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",
@@ -214,7 +214,7 @@ test("Ask autoplays validated audio and prepares one successor before current sp
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/learn");
   await expect(
     page.getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",

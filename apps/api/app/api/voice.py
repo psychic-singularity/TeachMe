@@ -53,7 +53,7 @@ def audio_format(mime: str, audio: bytes) -> str:
 
 
 @router.post("/transcribe", response_model=Transcription, max_body_size=MAX_AUDIO_BYTES)
-async def transcribe(request: Request, language: VoiceLanguage = "hinglish"):
+async def transcribe(request: Request, language: VoiceLanguage = "en"):
     # CORS alone does not reject cross-origin simple POST requests.
     origin = request.headers.get("origin")
     if origin and origin not in request.app.state.settings.cors_allowed_origins:

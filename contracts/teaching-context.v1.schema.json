@@ -2484,7 +2484,7 @@
       "type": "array"
     },
     "language": {
-      "default": "hinglish",
+      "default": "en",
       "enum": [
         "en",
         "hi",

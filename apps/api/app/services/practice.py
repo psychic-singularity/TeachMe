@@ -20,6 +20,7 @@ from app.schemas.practice import (
     PracticePhase,
     PracticeReceipt,
     PracticeView,
+    RubricObservation,
     SpotTheFlawOption,
     SpotTheFlawPrompt,
 )
@@ -221,10 +222,6 @@ SUPPORTED_EXAMPLES: dict[str, list[str]] = {
         "B has one child and one is within the limit of two.",
         "B ke paas ek child hai aur 1 <= 2 allowed hai.",
     ],
-    "transfer": [
-        "No, Projects has 3 direct children (Web, API, Docs), which exceeds 2.",
-        "Nahi, Projects ke 3 direct children hain, limit 2 hai.",
-    ],
     "spot_flaw": [
         "Student 2, because 0, 1, or 2 children are allowed.",
         "Student 1 is wrong because a node can have 1 child.",
@@ -281,12 +278,11 @@ FEEDBACK_TEXT: dict[str, dict[str, str]] = {
     },
     "unassessed_fixture": {
         "en": (
-            "Demo mode only scores the disclosed example patterns. "
-            "Pick an example below or rephrase to continue."
+            "I couldn't check this wording in demo mode. Rephrase your answer and explain why."
         ),
-        "hi": "Demo mode केवल दिए गए उदाहरणों को जाँचता है। नीचे से एक उदाहरण चुनें।",
+        "hi": "Demo mode में यह जवाब जाँचा नहीं जा सका। कारण सहित दोबारा लिखें।",
         "hinglish": (
-            "Demo mode sirf listed example patterns score karta hai. Niche diya example try karo."
+            "Demo mode mein yeh answer check nahi hua. Reason ke saath dobara likho."
         ),
     },
     "recheck_fixed": {
@@ -344,7 +340,8 @@ def direct_children(flowchart: FlowchartSpec, node_id: str) -> list[str]:
 
 def normalize_text(text: str) -> str:
     lowered = unicodedata.normalize("NFKC", text).casefold()
-    cleaned = re.sub(r"[^\w\s<=]", " ", lowered)
+    # Preserve Devanagari combining marks (\u0900-\u097F); \w strips vowel matras.
+    cleaned = re.sub(r"[^\w\s<=\u0900-\u097f]", " ", lowered)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
@@ -353,7 +350,23 @@ def _lang_text(table: dict[str, str], language: str) -> str:
 
 
 def _has_any(norm: str, phrases: tuple[str, ...]) -> bool:
-    return any(phrase in norm for phrase in phrases)
+    return any(f" {phrase} " in f" {norm} " for phrase in phrases)
+
+
+def _explains_transfer(norm: str) -> bool:
+    # Bind the count to the parent and relationship, not isolated keywords.
+    graph = FLOWCHART_STAGES["folder_transfer"]
+    count = len(direct_children(graph, "Projects"))
+    number = rf"(?:{count}|three|teen|तीन|३)" if count == 3 else str(count)
+    return bool(
+        re.search(
+            rf"(?:^| )projects (?:has |contains |ke |के |में |has got )?"
+            rf"{number} (?:direct |immediate |सीधे )?"
+            r"(?:children|child nodes|subfolders|folders|bachche|बच्चे)(?: |$)",
+            norm,
+        )
+        and not _has_any(norm, ("maybe", "not sure", "शायद", "shayad", "not three", "not 3"))
+    )
 
 
 @dataclass(frozen=True)
@@ -383,6 +396,7 @@ def initial_practice_state(lesson_id: str, check_message_id: str) -> dict:
         "stage": "initial_tree",
         "attempts": [],
         "interventionShown": False,
+        "transferAssisted": False,
         "endReason": None,
         "nextStep": None,
     }
@@ -439,17 +453,19 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
             "2 se zyada nahi",
             "ज़्यादा से ज़्यादा दो",
             "2 से ज्यादा नहीं",
+            "2 की सीमा में",
             "two or fewer",
             "2 or fewer",
-            "one child",
-            "1 child",
-            "ek child",
-            "एक child",
+            "zero one or two",
+            "zero one two",
+            "up to two",
+            "up to 2",
+            "no more than two",
+            "no more than 2",
             "within the limit of two",
             "1 <= 2",
             "limit of 2",
             "limit of two",
-            "one is within",
         ),
     )
     unclear_words = _has_any(
@@ -466,7 +482,16 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
             "शायद",
         ),
     )
-    conflicting = exactly_two and at_most_two
+    negated = _has_any(
+        norm,
+        (
+            "not exactly", "not always", "not at most", "not limited to",
+            "not allowed", "forbidden", "must have one", "must have 1",
+            "cannot have one", "can t have one", "not true", "doesn t have to",
+            "nahi allowed", "allowed nahi", "निषिद्ध",
+        ),
+    )
+    conflicting = (exactly_two and at_most_two) or negated
 
     if phase in ("awaiting_teach_back", "awaiting_probe"):
         assistance = "prompted" if phase == "awaiting_probe" else "independent"
@@ -485,7 +510,7 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
                 next_step=None,
                 record_attempt=True,
             )
-        if (starts_yes or phase == "awaiting_probe") and exactly_two:
+        if (starts_yes or (phase == "awaiting_probe" and not starts_no)) and exactly_two:
             return EvaluationResult(
                 verdict="correct",
                 reasoning="contradicted",
@@ -501,7 +526,7 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
                 record_attempt=True,
                 mark_intervention=True,
             )
-        if (starts_yes or phase == "awaiting_probe") and at_most_two:
+        if (starts_yes or (phase == "awaiting_probe" and not starts_no)) and at_most_two:
             return EvaluationResult(
                 verdict="correct",
                 reasoning="supported",
@@ -586,7 +611,7 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
         return _unassessed(state)
 
     if phase == "awaiting_recheck":
-        if conflicting or unclear_words:
+        if conflicting or unclear_words or starts_no and not exactly_two:
             return EvaluationResult(
                 verdict="unclear",
                 reasoning="unclear",
@@ -601,7 +626,7 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
                 next_step="Review why 0, 1, or 2 direct children all satisfy a binary tree.",
                 record_attempt=True,
             )
-        if at_most_two and not exactly_two:
+        if at_most_two and not exactly_two and not starts_no:
             return EvaluationResult(
                 verdict="correct",
                 reasoning="supported",
@@ -616,7 +641,7 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
                 next_step=None,
                 record_attempt=True,
             )
-        if exactly_two or starts_no:
+        if exactly_two:
             return EvaluationResult(
                 verdict="incorrect",
                 reasoning="contradicted",
@@ -634,18 +659,20 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
         return _unassessed(state)
 
     if phase == "awaiting_transfer":
-        mentions_projects = "projects" in norm
-        mentions_three = _has_any(norm, ("3", "three", "teen", "तीन"))
-        if starts_no and mentions_projects and mentions_three:
+        transfer_assisted = bool(state.get("transferAssisted"))
+        transfer_assistance = "after_feedback" if transfer_assisted else "independent"
+        if starts_no and _explains_transfer(norm) and not unclear_words:
             end: PracticeEndReason = (
-                "completed_after_repair" if intervention_shown else "completed_independent"
+                "completed_after_repair"
+                if (intervention_shown or transfer_assisted)
+                else "completed_independent"
             )
             return EvaluationResult(
                 verdict="correct",
                 reasoning="supported",
                 misconception_code=None,
                 concept_id="transfer_hierarchy",
-                assistance="independent",
+                assistance=transfer_assistance,
                 feedback_key="transfer_passed",
                 next_phase="completed",
                 next_prompt_id=None,
@@ -654,13 +681,13 @@ def evaluate_binary_tree_answer(state: dict, raw_text: str) -> EvaluationResult:
                 next_step=("Try a deeper valid chain to verify depth does not violate branching."),
                 record_attempt=True,
             )
-        if starts_yes or (starts_no and (not mentions_projects or not mentions_three)):
+        if starts_yes or starts_no:
             return EvaluationResult(
                 verdict="incorrect" if starts_yes else "unclear",
                 reasoning="contradicted" if starts_yes else "missing",
                 misconception_code=None,
                 concept_id="transfer_hierarchy",
-                assistance="independent",
+                assistance=transfer_assistance,
                 feedback_key="transfer_failed",
                 next_phase="completed",
                 next_prompt_id=None,
@@ -691,6 +718,240 @@ def _unassessed(state: dict) -> EvaluationResult:
     )
 
 
+def reconcile_observation(
+    state: dict, observation: RubricObservation, student_text: str
+) -> tuple[EvaluationResult, str]:
+    """Resolve disagreements only for complete, unambiguous claims in the bounded lesson."""
+    model = observation_to_evaluation(state, observation, student_text)
+    if observation.evidenceQuote not in student_text:
+        return model, "model_hypothesis"
+    norm = normalize_text(student_text)
+    phase = state["phase"]
+    # Full matches keep qualifiers, negations and additional clauses out of overrides.
+    explicit = False
+    if phase in ("awaiting_teach_back", "awaiting_probe"):
+        explicit = bool(re.fullmatch(
+            r"yes (?:because )?(?:every|each|a) (?:node|parent|internal node) "
+            r"(?:(?:must have|needs) exactly|(?:has|can have) at most) (?:two|2) "
+            r"(?:direct )?children", norm
+        ))
+    elif phase == "awaiting_recheck":
+        count = len(direct_children(FLOWCHART_STAGES["one_child_counterexample"], "B"))
+        explicit = count == 1 and bool(re.fullmatch(
+            r"(?:yes )?b has (?:only )?(?:one|1) (?:direct )?child "
+            r"(?:and |which |because )?(?:(?:one|1|it|that) )?"
+            r"(?:is within (?:the )?limit of (?:two|2)|1 <= 2)", norm
+        ))
+    elif phase == "awaiting_transfer":
+        explicit = bool(re.fullmatch(
+            r"no (?:because )?projects (?:has|contains) (?:three|3) "
+            r"(?:direct |immediate )?(?:children|subfolders)(?: web api docs)?", norm
+        )) and _explains_transfer(norm)
+    if explicit:
+        checked = evaluate_binary_tree_answer(state, student_text)
+        if checked.record_attempt and checked != model:
+            return checked, "scripted_rubric"
+    return model, "model_hypothesis"
+
+
+def observation_to_evaluation(
+    state: dict, observation: RubricObservation, student_text: str
+) -> EvaluationResult:
+    """Map a validated live RubricObservation onto the deterministic phase machine.
+
+    Rejects fabricated quotes (not literally present in student_text) by downgrading
+    to a neutral clarification with zero misconception label.
+    """
+    phase: PracticePhase = state["phase"]
+    intervention_shown = bool(state.get("interventionShown"))
+    assistance = (
+        "after_feedback"
+        if phase == "awaiting_recheck" or intervention_shown
+        else "prompted"
+        if phase == "awaiting_probe"
+        else "independent"
+    )
+    if observation.evidenceQuote not in student_text or (
+        phase == "awaiting_transfer"
+        and observation.reasoning == "supported"
+        and _has_any(
+            normalize_text(student_text),
+            ("grandchildren", "descendants", "grandchild", "levels", "depth"),
+        )
+        and not _explains_transfer(normalize_text(student_text))
+    ):
+        return EvaluationResult(
+            verdict="unclear",
+            reasoning="unclear",
+            misconception_code=None,
+            concept_id="transfer_hierarchy" if phase == "awaiting_transfer" else "two_child_limit",
+            assistance=assistance,
+            feedback_key="clarify_neutral",
+            next_phase=phase,
+            next_prompt_id={
+                "awaiting_transfer": "transfer",
+                "awaiting_recheck": "recheck_one_child",
+            }.get(phase, "clarify_ambiguous"),
+            next_stage=state.get("stage"),
+            end_reason=None,
+            next_step=None,
+            record_attempt=True,
+        )
+
+    verdict = observation.verdict
+    reasoning = observation.reasoning
+    code = observation.misconceptionCode if reasoning == "contradicted" else None
+
+    if phase in ("awaiting_teach_back", "awaiting_probe", "awaiting_spot_flaw"):
+        if verdict == "unclear" or reasoning == "unclear":
+            return EvaluationResult(
+                verdict="unclear",
+                reasoning="unclear",
+                misconception_code=None,
+                concept_id="two_child_limit",
+                assistance=assistance,
+                feedback_key="clarify_neutral",
+                next_phase=phase,
+                next_prompt_id="clarify_ambiguous",
+                next_stage="initial_tree",
+                end_reason=None,
+                next_step=None,
+                record_attempt=True,
+            )
+        if verdict == "correct" and reasoning == "supported":
+            return EvaluationResult(
+                verdict="correct",
+                reasoning="supported",
+                misconception_code=None,
+                concept_id="two_child_limit",
+                assistance=assistance,
+                feedback_key="valid_direct",
+                next_phase="awaiting_transfer",
+                next_prompt_id="transfer",
+                next_stage="folder_transfer",
+                end_reason=None,
+                next_step=None,
+                record_attempt=True,
+            )
+        if reasoning == "contradicted" and code == "exactly_two":
+            return EvaluationResult(
+                verdict=verdict,
+                reasoning="contradicted",
+                misconception_code=code,
+                concept_id="two_child_limit",
+                assistance=assistance,
+                feedback_key="exactly_two_repair",
+                next_phase="awaiting_recheck",
+                next_prompt_id="recheck_one_child",
+                next_stage="one_child_counterexample",
+                end_reason=None,
+                next_step=None,
+                record_attempt=True,
+                mark_intervention=True,
+            )
+        if verdict == "correct" and reasoning == "missing":
+            return EvaluationResult(
+                verdict="correct",
+                reasoning="missing",
+                misconception_code=None,
+                concept_id="two_child_limit",
+                assistance=assistance,
+                feedback_key="missing_reason_probe",
+                next_phase="awaiting_probe",
+                next_prompt_id="probe_reason",
+                next_stage="initial_tree",
+                end_reason=None,
+                next_step=None,
+                record_attempt=True,
+            )
+        return EvaluationResult(
+            verdict=verdict,
+            reasoning=reasoning,
+            misconception_code=None,
+            concept_id="direct_children",
+            assistance=assistance,
+            feedback_key="wrong_verdict_hint",
+            next_phase="awaiting_probe",
+            next_prompt_id="count_children_hint",
+            next_stage="initial_tree",
+            end_reason=None,
+            next_step=None,
+            record_attempt=True,
+            mark_intervention=True,
+        )
+
+    if phase == "awaiting_recheck":
+        if verdict == "correct" and reasoning == "supported":
+            return EvaluationResult(
+                verdict="correct",
+                reasoning="supported",
+                misconception_code=None,
+                concept_id="two_child_limit",
+                assistance="after_feedback",
+                feedback_key="recheck_fixed",
+                next_phase="awaiting_transfer",
+                next_prompt_id="transfer",
+                next_stage="folder_transfer",
+                end_reason=None,
+                next_step=None,
+                record_attempt=True,
+            )
+        return EvaluationResult(
+            verdict=verdict,
+            reasoning=reasoning,
+            misconception_code=code,
+            concept_id="two_child_limit",
+            assistance="after_feedback",
+            feedback_key="recheck_unresolved",
+            next_phase="completed",
+            next_prompt_id=None,
+            next_stage="one_child_counterexample",
+            end_reason="unresolved_after_recheck",
+            next_step="Review why 0, 1, or 2 direct children all satisfy a binary tree.",
+            record_attempt=True,
+        )
+
+    if phase == "awaiting_transfer":
+        transfer_assisted = bool(state.get("transferAssisted"))
+        transfer_assistance = "after_feedback" if transfer_assisted else "independent"
+        if verdict == "correct" and reasoning == "supported":
+            end: PracticeEndReason = (
+                "completed_after_repair"
+                if (intervention_shown or transfer_assisted)
+                else "completed_independent"
+            )
+            return EvaluationResult(
+                verdict="correct",
+                reasoning="supported",
+                misconception_code=None,
+                concept_id="transfer_hierarchy",
+                assistance=transfer_assistance,
+                feedback_key="transfer_passed",
+                next_phase="completed",
+                next_prompt_id=None,
+                next_stage="folder_transfer",
+                end_reason=end,
+                next_step=("Try a deeper valid chain to verify depth does not violate branching."),
+                record_attempt=True,
+            )
+        return EvaluationResult(
+            verdict=verdict,
+            reasoning=reasoning,
+            misconception_code=code,
+            concept_id="transfer_hierarchy",
+            assistance=transfer_assistance,
+            feedback_key="transfer_failed",
+            next_phase="completed",
+            next_prompt_id=None,
+            next_stage="folder_transfer",
+            end_reason="unresolved_after_recheck",
+            next_step="Practice counting direct outgoing edges before classifying a tree.",
+            record_attempt=True,
+        )
+
+    return _unassessed(state)
+
+
 def apply_practice_transition(
     state: dict,
     result: EvaluationResult,
@@ -701,6 +962,7 @@ def apply_practice_transition(
     quote: str,
     confidence: PracticeConfidence | None,
     next_check_message_id: str | None,
+    source: str = "scripted_rubric",
 ) -> dict:
     updated = deepcopy(state)
     if result.record_attempt and len(updated["attempts"]) < MAX_ATTEMPTS:
@@ -717,7 +979,7 @@ def apply_practice_transition(
             quote=quote[:500],
             confidence=confidence,
             assistance=result.assistance,
-            source="scripted_rubric",
+            source=source,
             sequence=len(updated["attempts"]) + 1,
         ).model_dump(exclude_unset=True)
         updated["attempts"].append(attempt)
@@ -783,22 +1045,31 @@ def build_receipt(state: dict) -> dict | None:
         return None
     initial = attempts[0] if attempts else None
     revised = next(
-        (a for a in attempts[1:] if a["conceptId"] == "two_child_limit"),
+        (a for a in reversed(attempts[1:]) if a["conceptId"] == "two_child_limit"),
         None,
     )
     transfer = next(
-        (a for a in attempts if a["conceptId"] == "transfer_hierarchy"),
+        (a for a in reversed(attempts) if a["conceptId"] == "transfer_hierarchy"),
         None,
+    )
+    counterexample = any(a.get("misconceptionCode") == "exactly_two" for a in attempts) and (
+        state.get("stage") == "one_child_counterexample"
+        or any(a["phase"] == "awaiting_recheck" for a in attempts)
     )
     if end_reason == "skipped":
         label = "Skipped — incomplete"
     elif end_reason == "completed_independent":
         label = "Explained and transferred independently"
     elif end_reason == "completed_after_repair":
-        label = "Corrected after counterexample, then transferred"
+        if state.get("transferAssisted"):
+            label = "Completed transfer with contextual help"
+        elif counterexample:
+            label = "Corrected after counterexample, then transferred"
+        else:
+            label = "Revised after feedback, then transferred"
     elif end_reason == "unresolved_after_recheck":
         label = "Needs review — reasoning still unresolved"
-    elif state.get("interventionShown"):
+    elif counterexample:
         label = "In progress — counterexample shown"
     else:
         label = "In progress — reasoning not yet verified"
@@ -807,7 +1078,7 @@ def build_receipt(state: dict) -> dict | None:
         initialVerdict=initial["verdict"] if initial else None,
         initialReasoning=initial["reasoning"] if initial else None,
         initialConfidence=initial.get("confidence") if initial else None,
-        interventionShown=bool(state.get("interventionShown")),
+        interventionShown=counterexample,
         revisedQuote=revised["quote"] if revised else None,
         transferVerdict=transfer["verdict"] if transfer else None,
         transferReasoning=transfer["reasoning"] if transfer else None,
@@ -822,7 +1093,7 @@ def build_practice_view(state: dict, language: str, mode: str) -> dict:
     stage_key = state.get("stage")
     flowchart = FLOWCHART_STAGES[stage_key].model_dump() if stage_key in FLOWCHART_STAGES else None
     supported: list[str] = []
-    if mode == "fixture" and prompt_id:
+    if mode == "fixture" and prompt_id and phase != "awaiting_transfer":
         if prompt_id in ("probe_reason", "clarify_ambiguous", "count_children_hint"):
             supported = SUPPORTED_EXAMPLES["teach_back"]
         else:

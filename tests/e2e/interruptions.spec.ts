@@ -109,7 +109,7 @@ async function setup(page: Page) {
       },
     }),
   );
-  await page.goto("/");
+  await page.goto("/learn");
   await page.getByLabel("Language", { exact: true }).selectOption("en");
   await page
     .getByRole("button", { name: "Start session", exact: true })

@@ -96,3 +96,20 @@ describe("layoutFlowchart (dagre)", () => {
     );
   });
 });
+
+it("routes loop returns and branches that skip updates outside the steps", () => {
+  for (const direction of ["LR", "TB"] as const) {
+    const spec: FlowchartSpec = {
+      protocolVersion: "1.0", direction, caption:null,
+      nodes: ["test", "update", "output"].map(id => ({id, label:id, kind:"step", state:"default"})),
+      edges: [["test","update"],["update","output"],["test","output"]].map(([source,target],i) =>
+        ({id:"e"+i,source,target,label:null,animated:false,state:"default"})),
+    };
+    const {edges,nodes} = layoutFlowchart(spec);
+    expect(nodes[0].data.horizontal).toBe(direction === "LR");
+    expect(edges[2].sourceHandle).toBe("skip-out");
+    expect(edges[2].markerEnd).toBeDefined();
+    spec.edges[2] = {...spec.edges[2],source:"output",target:"test"};
+    expect(layoutFlowchart(spec).edges[2].sourceHandle).toBe("return-out");
+  }
+});

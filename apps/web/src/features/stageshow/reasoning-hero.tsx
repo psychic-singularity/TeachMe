@@ -54,7 +54,7 @@ export function ReasoningHeroStage() {
         poster={POSTER}
         script={reasoningScript}
         cursor={{
-          at: { wide: { x: 470, y: 205 }, compact: { x: 240, y: 170 } },
+          at: { wide: { x: 562, y: 158 }, compact: { x: 256, y: 162 } },
           style: "arrow",
           ripple: true,
         }}

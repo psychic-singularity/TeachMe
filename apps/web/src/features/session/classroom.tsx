@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Whiteboard } from "@/features/board/whiteboard";
 import { FlowchartBoard } from "@/features/board/flowchart-board";
+import { PracticePanel } from "./practice-panel";
 import { createSessionStore } from "./store";
 import type { Preferences } from "./schema";
 import type { PracticeConfidence } from "./practice-schema";
@@ -32,7 +33,7 @@ export function TeachingClassroom({
   const replyTo =
     pendingCheck !== separateFor && !topic.trim() ? pendingCheck : null;
   const [preferences, setPreferences] = useState<Preferences>({
-    language: "hinglish",
+    language: "en",
     pace: "normal",
     captionsEnabled: true,
   });
@@ -59,7 +60,7 @@ export function TeachingClassroom({
     if (!initialPractice || autoLaunched.current) return;
     autoLaunched.current = true;
     void store.getState().start(
-      { language: "hinglish", pace: "normal", captionsEnabled: true },
+      { language: "en", pace: "normal", captionsEnabled: true },
       initialPractice,
     );
   }, [initialPractice, store]);
@@ -320,6 +321,7 @@ export function TeachingClassroom({
               </div>
             )}
           </div>
+          {practice && <PracticePanel practice={practice} />}
           {!state.session?.messages.length && (
             <div className="lesson-suggestions" aria-label="Demo examples">
               <span>Try a lesson</span>

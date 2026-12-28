@@ -19,7 +19,7 @@ for (const [question, topic, stages, kind] of [
   test(`M2.1 ${topic} uses progressive actions in the existing renderer`, async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/learn");
     await page
       .getByRole("checkbox", {
         name: "Speak new lessons automatically when the first segment is ready",
@@ -101,7 +101,7 @@ for (const [question, topic, stages, kind] of [
 test("keyless incremental teaching, references and revisable misconception evidence", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("checkbox", {
       name: "Speak new lessons automatically when the first segment is ready",

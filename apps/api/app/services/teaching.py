@@ -37,6 +37,7 @@ from app.services.practice import (
     initial_practice_state,
     prompt_check,
     prompt_narration,
+    reconcile_observation,
 )
 from app.services.references import Clarification, resolve_reference
 from app.services.semantic_graph import graph_context
@@ -378,12 +379,46 @@ class TeachingService:
                 and response_to is not None
                 and response_to == s.practice.get("checkMessageId")
             )
+            if (
+                not is_practice_answer
+                and resuming is None
+                and s.practice is not None
+                and s.practice.get("phase") == "awaiting_transfer"
+            ):
+                # Contextual doubts during transfer must not count as independent performance.
+                s.practice["transferAssisted"] = True
             if is_practice_answer and self.settings.app_mode == "live":
-                raise SessionError(
-                    501,
-                    "practice_live_pending",
-                    "Live Reasoning Check grading arrives in C4. Use Demo mode for binary_tree_v1.",
+                if self.settings.teaching_provider not in {"openrouter", "freeai"}:
+                    raise SessionError(
+                        501,
+                        "practice_provider_unsupported",
+                        "Live Reasoning Check supports openrouter or freeai only. "
+                        "Use Demo mode or switch provider.",
+                    )
+                try:
+                    observation = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            self.planner.classify_practice_answer,
+                            deepcopy(s.practice),
+                            body.question,
+                            s.preferences["language"],
+                        ),
+                        timeout=25,
+                    )
+                except TimeoutError:
+                    raise SessionError(
+                        504,
+                        "practice_timeout",
+                        "Reasoning Check evaluation timed out. Retry the answer.",
+                    ) from None
+                except ProviderFailure as error:
+                    raise SessionError(502, error.code, str(error)) from None
+                live_eval, live_source = reconcile_observation(
+                    s.practice, observation, body.question
                 )
+            else:
+                live_eval = None
+                live_source = "scripted_rubric"
             s.epoch += 1
             tid = uid()
             message = {"id": uid(), "role": "student", "turnId": tid, "text": body.question}
@@ -418,7 +453,11 @@ class TeachingService:
             if is_practice_answer:
                 # Stage deterministic rubric transition; never commit before deliver().
                 language = s.preferences["language"]
-                eval_result = evaluate_binary_tree_answer(s.practice, body.question)
+                eval_result = (
+                    live_eval
+                    if live_eval is not None
+                    else evaluate_binary_tree_answer(s.practice, body.question)
+                )
                 next_check = prompt_check(eval_result.next_prompt_id, language)
                 narration = prompt_narration(
                     eval_result.next_prompt_id, eval_result.feedback_key, language
@@ -443,6 +482,7 @@ class TeachingService:
                     "checkMessageId": response_to,
                     "quote": body.question.strip()[:500],
                     "confidence": body.confidence,
+                    "source": live_source,
                 }
                 s.current_turn, s.state = tid, "TEACHING"
                 return self.remember(s, body, "question", self.turn_view(s, tid))
@@ -1465,6 +1505,7 @@ class TeachingService:
                     quote=pending_pt["quote"],
                     confidence=pending_pt["confidence"],
                     next_check_message_id=tutor_id if segment["check"] else None,
+                    source=pending_pt.get("source", "scripted_rubric"),
                 )
                 if eval_result.record_attempt and eval_result.verdict != "unassessed":
                     cid = eval_result.concept_id
@@ -1497,7 +1538,7 @@ class TeachingService:
                         "misconception": misconception,
                         "evidenceMessageIds": [*evidence, pending_pt["studentMessageId"]],
                         "description": description,
-                        "assessment": "scripted_rubric",
+                        "assessment": pending_pt.get("source", "scripted_rubric"),
                     }
                     s.learner_revision += 1
             if segment["check"]:

@@ -4,7 +4,7 @@ test("classroom reaches FastAPI through the Next.js rewrite", async ({
   page,
 }) => {
   const responsePromise = page.waitForResponse("**/api/v1/health");
-  await page.goto("/");
+  await page.goto("/learn");
   await expect(
     page.getByRole("heading", { name: "Welcome to the classroom." }),
   ).toBeVisible();
@@ -26,7 +26,7 @@ test("classroom offers recovery when the API cannot be reached", async ({
   await page.route("**/api/v1/health", (route) =>
     route.fulfill({ status: 503, body: "unavailable" }),
   );
-  await page.goto("/");
+  await page.goto("/learn");
   await expect(
     page.getByRole("status").filter({ hasText: "Backend" }),
   ).toContainText("Backend unavailable");

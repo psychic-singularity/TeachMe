@@ -9,7 +9,7 @@ test("submission starts keyless and retains text teaching with clear speech erro
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/learn");
   await expect(
     page.getByRole("heading", { name: "Welcome to the classroom." }),
   ).toBeVisible();

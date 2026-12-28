@@ -1,6 +1,26 @@
 # Architectural decisions
 
+## Live reasoning checks · December 28, 2026
+
+Accepted for the prototype. FreeAI auto/coding:free produced well-formed quizzes with incompatible examples. A second request to the configured provider now solves a shuffled candidate without the original labels, outcomes or rationales. Match predictions by exact input. Keep cases where the two solutions agree, including both truth values and a nonmember the shortcut accepts. Where possible, use a shared positive example as the opening. Otherwise keep the agreement in the experiment and ask for a direct comparison. A missing counterexample can trigger targeted replacement and another check. If a replacement still fails, two confirmed opposite cases can demonstrate why one positive instance cannot prove a universal rule. This trades a specific misconception for a reusable reasoning exercise. Invalid candidates never select a demo quiz. Two calls add latency and the same provider can repeat errors. Routed model versions are unavailable.
+
+For an explicit choice with a reason, the server scores the selection from its key. The grader receives the reason without the selected label. A verbatim rule gets a labeled comparison against the stored text, and the learner is prompted to explain it. Other grades remain provisional. This avoids the observed bias toward accepting any explanation attached to the right selection. The public APIs are unchanged. See [the task record](docs/features/topic-experiments.md).
+
 *Prior decisions for out-of-scope previous-project features (PDF RAG, simulations, handwriting assessment, early deployment notes) were removed from this file and remain in git history at commit `8e6b7cd`.*
+
+## ConstructEd assessment checks · 2026-12-28
+
+Accepted for the binary tree prototype. Live FreeAI (`auto/coding:free`, exact routed model unavailable) disagreed with explicit mathematical statements on repeated runs. Give the model the current stage and require a literal evidence quote. For complete claims covered by the local rule check, a conflict uses the scripted rubric and records that source. Fabricated evidence still requires clarification. This preserves the existing protocol and avoids relying solely on an unstable classifier. It covers a narrow set of phrasings and does not establish accuracy on arbitrary text.
+
+The experiment is a local copy of B’s branch. Changing its child count does not modify the server graph or earn credit. The student must explain the original graph and submit a separate transfer answer. Details and rollback are in [the task record](docs/features/constructed-reliability.md).
+
+## D46 — Hamburger workspace (`Chat` / `Whiteboard` / `Quiz`) and direct `/chat` + `/flowchart` endpoints
+
+Date: 2026-12-28. Status: implemented and verified with live FreeAI calls.
+
+- **Decision:** Replace the crowded single-screen classroom entry at `/learn` with `LearnWorkspace`: a slide-out **hamburger menu (`☰`)** on desktop and mobile switching between **Chat** *(default)*, **Whiteboard** (React Flow), **Quiz** (Reasoning Check), and collapsed **Settings & Audio**. Add direct `POST /api/v1/chat` (plain text) and `POST /api/v1/flowchart` (strict `FlowchartSpec` JSON with 3-node example prompt) so free-form tutoring on FreeAI (`nemotron-3.5-lightning-free`) bypasses legacy `visualActions` completely. Keep one shared client state + cross-view bridges (Chat→Whiteboard, Whiteboard node→Chat, Quiz→Whiteboard, Chat→Quiz).
+- **Alternatives rejected:** keeping all 3 panels + audio/metrics crammed onto one screen; continuing to patch legacy `visualActions` schema edge cases for free-form chat.
+- **Residual risk:** existing `classroom.tsx` remains retained for backwards compatibility with older classroom tests; live `POST /api/v1/flowchart` relies on `FlowchartSpec` strict validation (retries cleanly on occasional malformed output).
 
 ## D45 — Optional FreeAI.com teaching provider reusing OpenRouterPlanner
 

@@ -24,7 +24,7 @@ class SynthesisRequest(BaseModel):
 
     # Same bound as SegmentPlan.narration; never synthesize a complete long lesson.
     narration: str = Field(min_length=1, max_length=600, pattern=r"\S")
-    language: VoiceLanguage = "hinglish"
+    language: VoiceLanguage = "en"
     cacheable: bool = False
     segment: SegmentPlan | None = None
     board: BoardDocument | None = None

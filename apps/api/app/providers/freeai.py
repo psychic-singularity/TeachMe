@@ -13,6 +13,7 @@ class FreeAIPlanner(OpenRouterPlanner):
     key_env = "FREEAI_API_KEY"
     model_attr = "freeai_model"
     include_openrouter_controls = False
+    include_reasoning_control = True
 
     def _endpoint(self) -> str:
         return f"{self.settings.freeai_base_url.rstrip('/')}/chat/completions"

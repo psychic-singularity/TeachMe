@@ -1,8 +1,156 @@
+## Confidence Calibration Flag + Session-wide Misconception Log (Option B) · December 28, 2026
+
+Added two **Understand and Diagnose** features across **all** quiz modes (both dynamic `/api/v1/quiz/evaluate` topics and `binary_tree_v1`) with zero backend contract changes, zero new dependencies, and zero invented `%` mastery scores:
+
+- **New:** [diagnostic-log.ts](apps/web/src/features/session/diagnostic-log.ts) (`classifyCalibration()` separating `confident_misconception`, `lucky_guess`, `calibrated_gap`, `verified`, and `unclassified` for untagged/unclear responses; unified `fromTopicQuizEval` / `fromPracticeAttempt` adapters; plain-count `summarizeCalibration()`; percentage-free `formatDiagnosticReport()`) and [diagnostic-log-panel.tsx](apps/web/src/features/session/diagnostic-log-panel.tsx) (4-bucket count grid, filter chips `All` / `Confident traps` / `Lucky guesses` / `Gaps & misconceptions`, literal quotes, `Rule to watch`, `Model hypothesis (provisional)` vs `Scripted rubric` labels, download `.txt`, and **Clear quiz log**).
+- **Updated:** [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) (event-driven `topicQuizLog` state combined with `practice.attempts` via `useMemo`; immediate calibration pill + hint inside dynamic quiz `Learning Receipt`; cleared on **Start fresh session**), [globals.css](apps/web/src/app/globals.css) (`.diag-*` light-mode styles), [docs/submission-writeup.md](docs/submission-writeup.md) (frames *Understand and Diagnose + Explain and Explore*).
+- **Tests:** [diagnostic-log.test.ts](apps/web/src/features/session/diagnostic-log.test.ts).
+- **Limit:** Log is session-only in browser memory (no accounts/persistence yet); **Clear quiz log** clears only dynamic quiz entries and does not mutate server `binary_tree_v1` history. Independent code review pending.
+
+## Live quiz reliability follow-up
+
+The solver now supplies the question for each experiment. Procedure cases include proposed outputs and optional repairs have less time. API suite passed 430 tests, 3 opt-in skips, focused Ruff clean. FreeAI still returned an incorrect century boundary, rejected stack examples and timed out on facts versus opinions. Isolated review pending. Next task is to verify generated numeric boundary examples against their stated rule. See docs/features/topic-experiments.md.
+
+## Topic experiments and grading · December 28, 2026
+
+Live quizzes use the submitted topic, checked cases, a separate reasoning grade for explicit choices and bounded retries. See [the task record](docs/features/topic-experiments.md) for the changed path, examples and rollback. The final API run passed 429 tests with 3 optional skips. Focused Ruff, web typecheck and config lint passed. Chromium verified predictions and revision on prime numbers. Live palindromes, triangles and Moon produced cases. A dawn input in an evening exercise prompted a final filter confirmed by replay. FreeAI can still give misleading assumptions, use a weak shortcut or fail both attempts. The same model can agree with its own error. OpenRouter returned 401. Independent review pending.
+
+Next task is to measure question and explanation accuracy against a held-out set of teacher-checked examples before making reliability claims.
+
+## Live quizzes now use one generator across topics. Fixture lessons remain separate. Palindrome and perimeter cases worked but palindrome grading contradicted the displayed rule. Added a conflict guard. Moon generation failed. Next task is to investigate invalid quiz responses. Independent review pending. 18 quick tests passed before guard.
+## Topic reliability · December 28
+Live FreeAI grading supported correct explanations for fixed-voltage Ohm's law and price ceilings. Reference cases now use explicit thresholds, market equations and fraction cross-products. A live fractions pair had two positive answers before the fix. Its replacement was tested locally. Generation and evaluation retry a provider timeout once. 56 focused pytest passes and Ruff clean. Independent review pending. Arbitrary AI cases still require semantic checks and providers can still time out. Next task is to verify contrasting outcomes on unseen generated examples.
+
+## Topic experiments · latest December 28
+Built dynamic prediction cases, grading and revision, with built-in factorial and binary search. Chromium verified the exact n! report including corrected live reasoning. 15 quick API tests passed. Live generation can time out or generate ambiguous cases, especially fixed-voltage and price-ceiling examples. Independent review pending. Next task is to validate generated case assumptions before grading. See docs/features/topic-experiments.md.
 # Current project progress
 
 Last updated: 2026-12-28.
 
-## C3 — Thesis-first landing page & `/learn` route — 2026-12-28 (current)
+## Whiteboard flowchart quality · December 28 · current
+
+General whiteboards now support manual path tracing, branching, loops, back and reset. The editable branch experiment and graded repair remain specific to binary trees. Generated diagrams get additional structure checks and clearer arrow routing. [Results, limitations and rollback](docs/features/flowchart-quality.md).
+
+Verified 49 focused API tests, 209 web tests with one skipped, 2 browser tests, typecheck and focused lint. Seven live topics sampled with retries. Generation is variable and does not guarantee correct reasoning. Independent review pending. Next task: measure first-attempt correctness on a fresh set of unseen problems, including HTTP response bodies and algorithm edge cases.
+
+## ConstructEd reasoning check · December 28
+
+Delivered an interactive branch experiment, visible feedback, a transfer challenge without example answers, a downloadable receipt and safer grading. Returning from Chat now preserves the active check. The recorded [63-second demo](.cache/constructed-reliability-01a2/ChalkTalk-Demo.mp4) and [code patch](.cache/constructed-reliability-01a2/prototype.patch) are local only.
+
+API 416 passed and 3 skipped, web 208 passed and 1 skipped, Chromium 4 passed, multilingual fixtures 24/24. TypeScript, focused ESLint and Ruff passed. One live English FreeAI lesson reached the repaired receipt after earlier failures. Live grading remains provisional. Independent review, device testing, publication and a learner pilot remain pending. See [task record](docs/features/constructed-reliability.md).
+
+Next task: conduct the [anonymous learner pilot](docs/evaluation-report.md) and report exact counts for assisted repair and independent transfer.
+
+## C6 — Hamburger workspace (`Chat` / `Whiteboard` / `Quiz`) + direct `/chat` & `/flowchart` — 2026-12-28
+
+Scope: redesigned `/learn` around the user's requested navigation — clean slide-out **hamburger menu (`☰`)** on both desktop and mobile switching between **Chat** *(default)*, **Whiteboard** (React Flow), and **Quiz** (Reasoning Check + Understanding Map + Learning Receipt), with **Settings & Audio** tucked inside the drawer. Added reliable plain-text `POST /api/v1/chat` and strict `POST /api/v1/flowchart` endpoints so free-form **FreeAI** (`auto/coding:free`) works reliably without legacy `visualActions`.
+
+### Delivered
+
+- **Backend endpoints:** [quick.py](apps/api/app/api/quick.py) registered in [main.py](apps/api/app/main.py) (`POST /api/v1/chat`, `POST /api/v1/flowchart`), keeping `reasoning: {"enabled": false}` on FreeAI, concrete 3-node `FlowchartSpec` prompt example, strict Pydantic validation, and labeled keyless Demo (`APP_MODE=fixture`) fallbacks.
+- **Hamburger workspace:** [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) + [learn-workspace.css](apps/web/src/features/session/learn-workspace.css) + [learn/page.tsx](apps/web/src/app/learn/page.tsx). Default `/learn` lands on **Chat**; `/learn?practice=binary_tree_v1` opens **Quiz** directly. One shared state preserves chat history, flowchart, and quiz receipt across all views.
+- **Cross-view bridges:** Chat reply → **`Visualize on Whiteboard →`**; Chat chip → **`Test my understanding → Quiz`**; Whiteboard node click → jumps to **Chat** pre-filled with *"Explain node ..."*; Quiz counterexample → **`Open on Whiteboard →`**; Quiz link → **`Ask a doubt in Chat (not graded)`**.
+- **Tests:** [test_quick.py](apps/api/tests/test_quick.py) (fixture + mocked live), updated [landing.spec.ts](tests/e2e/landing.spec.ts) (hamburger menu view switching).
+
+### Verification executed
+
+- **Live FreeAI (`auto/coding:free`) calls:** `POST /api/v1/chat` **200 in 4.43 s**; `POST /api/v1/flowchart` **200 in 7.80 s** (6 nodes, 6 edges, strict `FlowchartSpec` validated).
+- `ruff check` (`quick.py`, `main.py`, `test_quick.py`) — **All checks passed.**
+- `pytest tests/test_quick.py tests/test_practice.py tests/test_freeai.py tests/test_health.py -q` — **24 passed** (`test_quick.py` 2/2 re-run after prompt example update).
+- Web `typecheck` — **passed.** `eslint . --max-warnings 0` — **passed.** `npm run build` — **passed.** `vitest` — **17 passed | 1 skipped files; 208 passed | 1 skipped tests.**
+
+### Live Chromium audit & fixes (`2026-12-28`)
+
+Ran full live Chromium walkthrough against running Next.js `:3000` + FastAPI `:8000` (`TEACHING_PROVIDER=freeai`, `auto/coding:free`) and visually inspected screenshots across desktop (1440×900) and mobile (390×844):
+
+1. **Blank React Flow canvas (fixed):** `.flowchart-canvas` had no explicit pixel height inside flex wrappers. Set explicit heights (`480px` default, `520px` Whiteboard, `320px` Quiz) + `style={{ width: "100%", height: "100%" }}` + `minZoom={0.2}` on `<ReactFlow>`.
+2. **Live Quiz rubric `502` (fixed):** `classify_practice_answer()` needed a concrete JSON example, `max_tokens=512`, optional code-fence stripping, and 1 bounded repair retry, plus explicit separation of `verdict` from `reasoning`. Verified live end-to-end: submitted wrong-reason `"Yes, because every parent must have exactly two children."` with `Certain` confidence → rendered `B → D` counterexample + `Understanding Map` (`Needs review · 1 attempt`) + `Learning Receipt` (`Model hypothesis (provisional)`).
+3. **Mobile 390px horizontal overflow (fixed):** hid `.lw-section-pill` on small screens and compacted header/language toggle + added composer scroll clearance (`scrollW=390, clientW=390, overflow=false`).
+4. **Chat raw `**` Markdown (fixed):** added safe React inline-bold renderer (`renderInlineMarkdown`, zero `dangerouslySetInnerHTML`) + tightened plain-text prompt.
+5. **Whiteboard linear thread & Quiz `left`/`right` order (fixed):** added branching taxonomy example prompt to `/api/v1/flowchart` (live result: 11 nodes, 10 edges, zero `Start`/`End`), and swapped left/right subtrees in `flowchart-layout.ts` when edges are labeled `"left"`/`"right"` (`B` x=475 < `C` x=755).
+6. **Landing hero cursor placement (fixed):** nudged wide poster cursor clear of the word `"exactly"`.
+7. **Settings & Audio drawer (fixed):** grouped controls into cards and tucked **Audio playback** & **Diagnostics & timing** into collapsed inner disclosures.
+
+**Re-audit result:** `ERRORS: []`, `HTTP_FAILS: []`, `chat has raw **: false`, `mobile overflow: false`, `ruff` / `pytest` (16/16) / `vitest` (11/11 targeted) / `typecheck` / `eslint --max-warnings 0` all green.
+
+### Context-aware whiteboard node grounding (`2026-12-28`)
+
+- **Server-derived graph context:** `POST /api/v1/chat` now accepts optional `sessionId` + `diagramContext: { topic, selectedNodeId, flowchart?, currentConcept? }` and derives `{ topic, selectedNode, selectedNodeLabel, parent, directChildren, currentConcept }` exclusively from the validated active `FlowchartSpec` (never trusting client-supplied `parent`/`directChildren`). Rejects missing nodes with `422 unknown_node`. When `sessionId` has an active `binary_tree_v1` stage, the server overrides any spoofed client graph with the authoritative `FLOWCHART_STAGES` diagram.
+- **Grounded replies:** fixture mode answers dynamically from `directChildren`/`parent` (e.g. `B` with child `D`: *"B has one direct child, D. A binary tree allows up to two children, so B satisfies the rule."*); live mode injects the verified context JSON into the system prompt.
+- **Transfer integrity:** added `transferAssisted` on `s.practice` (`apps/api/app/services/practice.py`). Asking a contextual help question during `awaiting_transfer` via either `/api/v1/chat` (with `sessionId`) or `/api/v1/sessions/{sid}/turns` flags `transferAssisted = True` under `session.lock`, downgrading transfer `assistance` from `"independent"` to `"after_feedback"`, `endReason` to `"completed_after_repair"`, and receipt label to `"Completed transfer with contextual help"`.
+- **UI wiring:** [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) remembers clicked node context from **Whiteboard** and **Quiz**, shows a dismissible `Focused on <node> · graph context attached` pill (amber warning during `awaiting_transfer`), pre-fills `"Why is B still valid?"` for counterexample node `B`, and clears stale context on board/session/quiz reset.
+- **Tests:** 4 new integration tests in [test_quick.py](apps/api/tests/test_quick.py) (server derivation ignoring spoofed client graph, `422 unknown_node`, transfer assistance integrity, live prompt context).
+- **Verification:** `ruff check` passed; `pytest tests/test_quick.py tests/test_practice.py tests/test_freeai.py tests/test_teaching.py -q` (**42 passed**); `typecheck`, `eslint --max-warnings 0`, and targeted `vitest` (**11/11**) passed. Independent review pending.
+
+### Dynamic topic-aware Quiz (`2026-12-28`)
+
+- **Problem fixed:** Opening **Quiz** in `/learn` previously defaulted to and forced the hardcoded `binary_tree_v1` Reasoning Check even after asking a different topic in Chat or generating another Whiteboard flowchart.
+- **Backend endpoints:** Added `POST /api/v1/quiz` and `POST /api/v1/quiz/evaluate` in [quick.py](apps/api/app/api/quick.py) backed by a bounded in-memory `_QUIZ_STORE` (max 100 entries, FIFO eviction). Public responses omit `validOptionId`. Fixture mode ships curated topic-specific checks (living beings/classification, HTTP/web) plus a generic dynamic fallback; live mode generates a two-student same-verdict Reasoning Check with 1 retry and requires a verbatim `evidenceQuote` substring inside `answer` (otherwise downgrades to `unclear` with zero `misconceptionNote`).
+- **Workspace UI:** Updated [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) to track `quizMode` (`"none" | "topic" | "binary_tree"`) and `activeTopic`. Opening **Quiz** builds a quiz for `activeTopic` or shows a topic chooser (with an explicit **`Binary Tree Guided Demo`** button), clears the previous quiz while regenerating, only attaches `boardFlowchart` when `boardTopic` matches `cleanTopic`, binds `topic_quiz` node clicks to `topicQuiz.flowchart` + `topicQuiz.topic`, copies `topicQuiz.topic` when opening on Whiteboard, and no longer reloads `binary_tree_v1` on **Start fresh session**. `/learn?practice=binary_tree_v1` still opens the guided demo directly.
+- **Tests:** Added 3 tests in [test_quick.py](apps/api/tests/test_quick.py) (fixture living-beings quiz omitting `validOptionId` + 4 rubric outcomes, generic fallback + `404 quiz_missing`, live mocked generation + fabricated-quote suppression).
+- **Verification:** `ruff format` / `ruff check` passed; `pytest tests/test_quick.py tests/test_practice.py tests/test_freeai.py tests/test_health.py -q` (**31 passed**); live FreeAI (`auto/coding:free`) smoke test for `"Classification of living beings"` returned `200` on both `/api/v1/quiz` (`has validOptionId leak: False`, mushroom/fungi kingdom) and `/api/v1/quiz/evaluate` (`correct`/`supported`, `source: "model_hypothesis"`); `typecheck`, `eslint --max-warnings 0`, targeted `vitest` (**11/11**), `next build`, and `git diff --check` all passed after the `boardTopic` match guard. Independent review pending.
+
+### Exact next task
+
+Commit & push all C4/C5/D46/live-audit fixes to `origin` (`TeachMe.git`) when you're ready, and record the 2:30 demo video!
+
+---
+
+## C5 — Evaluation, E2E updates, Devanagari fix & submission draft — 2026-12-28 (completed, uncommitted)
+
+Scope: updated legacy classroom E2E specs from `/` to `/learn`, added `tests/e2e/landing.spec.ts`, built & ran a 24-case EN/HI/Hinglish rubric eval (`tools/eval_practice.py`), fixed a real Devanagari combining-mark bug caught by that eval, recorded honest live FreeAI findings, and drafted the Devpost write-up + 2:30 demo script. Also includes prior uncommitted C4 work and FreeAI `reasoning`/`check`/`visualCatalog` fixes.
+
+### Delivered
+
+- **24-case multilingual eval (`tools/eval_practice.py`) + [docs/evaluation-report.md](docs/evaluation-report.md):** initial run caught **6/8 Hindi cases failing** because `[^\w\s<=]` stripped Devanagari combining marks (`\u0900-\u097f` matras). Fixed `normalize_text()` + `"2 की सीमा में"` in [practice.py](apps/api/app/services/practice.py); final result **24/24 passed** (EN 8/8, Hinglish 8/8, HI 8/8) with **0/5 false misconceptions** on ambiguous cases.
+- **Live FreeAI fixes (`openrouter.py` / `freeai.py`):** kept `reasoning: {"enabled": false}` on FreeAI (fixed >25 s timeout → 0.87–7.19 s), tightened `check` string-only rule and `visualCatalog` key-only rule. Documented remaining legacy `connect.key` quirk on free-form `visualActions` honestly in `docs/evaluation-report.md`.
+- **Playwright E2E:** updated 8 existing classroom specs (`classroom`, `interruptions`, `pipeline-benchmark`, `polish`, `submission`, `teaching`, `tts`, `voice`) from `page.goto("/")` → `page.goto("/learn")`; added [landing.spec.ts](tests/e2e/landing.spec.ts) (desktop 1440 + mobile 390 zero overflow, CTA navigation).
+- **Submission draft:** [docs/submission-writeup.md](docs/submission-writeup.md) covering all 4 judging weights (30/25/25/20), honest limits, AI assistance disclosure, and 2:30 demo video script.
+
+### Verification executed
+
+- `tools/eval_practice.py` — **24/24 passed** (0/5 false misconceptions on ambiguous cases).
+- `pytest -q` (full API suite before 1-line Devanagari fix) — **379 passed, 3 skipped (24.39 s)**; `pytest tests/test_practice.py -q` after fix — **10 passed (1.73 s)**.
+- `export_contracts --check` — **All JSON Schemas match Pydantic.**
+- `ruff check` (`app/services/practice.py`, `app/providers/openrouter.py`, `app/providers/freeai.py`, `tests/test_freeai.py`, `tests/test_practice.py`) — **All checks passed.**
+- `playwright test tests/e2e/landing.spec.ts --workers=1` — **2 passed, 0 failed (5.3 s).**
+- Web `vitest` (208 passed, 1 skipped), `typecheck`, `eslint --max-warnings 0`, `next build` — **all green** (no web source changed since C4 run).
+- **Not run / remaining:** full classroom E2E suite after `/learn` path edit, live `classify_practice_answer()` key test, human learner pilot, demo video recording, Devpost publishing (requires your review/approval), and independent code review (pending).
+
+### Exact next task
+
+Review & commit **C4 + FreeAI fixes + C5** cleanly, run a quick click-through / record the 2:30 demo on `/learn?practice=binary_tree_v1` in `APP_MODE=fixture`, and optionally switch free-form live lessons to `FlowchartSpec` + React Flow.
+
+---
+
+## C4 — Learning Receipt, prerequisite stepper & live rubric — 2026-12-28 (implemented, uncommitted)
+
+Scope: built the Learning Receipt and semantic 3-node prerequisite stepper, wired them into `/learn`, and added strict live `RubricObservation` classification for `openrouter` and `freeai` (rejecting fabricated quotes and declining unsupported `gemini` without silent fallback). Zero dependency changes.
+
+### Delivered
+
+- **Backend live rubric (`binary_tree_v1`):** added strict `RubricObservation` in [practice.py](apps/api/app/schemas/practice.py), deterministic `observation_to_evaluation()` (rejects fabricated quotes by downgrading to neutral `unclear` with zero misconception label, enforces `misconceptionCode` only when `reasoning == "contradicted"`), `source` param on `apply_practice_transition`, `OpenRouterPlanner.classify_practice_answer()` (inherited by `FreeAIPlanner`), and live routing in `TeachingService.question()` (returns `501 practice_provider_unsupported` for `gemini`, `502`/`504` on transport errors leaving practice unscored).
+- **Frontend components:** [learning-receipt.tsx](apps/web/src/features/session/learning-receipt.tsx) (literal before/after student quotes, optional confidence, counterexample indicator, unseen transfer result, *Assisted*/*Independent*, next step, explicit `Demo rubric (scripted)` vs `Model hypothesis (provisional)` tag — zero `%` scores), [practice-panel.tsx](apps/web/src/features/session/practice-panel.tsx) (semantic `<ol>` stepper for `Untested` / `Needs review` / `Assisted` / `Independent`), wired into [classroom.tsx](apps/web/src/features/session/classroom.tsx) with responsive CSS in `globals.css`.
+- **Tests:** extended [test_practice.py](apps/api/tests/test_practice.py) (mocked live `freeai` `exactly_two` → counterexample as `model_hypothesis`, fabricated quote downgrade, unsupported `gemini` rejection) and added [practice-panel.test.ts](apps/web/src/features/session/practice-panel.test.ts) (direct/repaired/skipped receipts, zero `%`, provisional label).
+
+### Verification executed
+
+- `ruff check` (5 touched API files) — **All checks passed.**
+- `python -m app.export_contracts --check` — **All JSON Schemas match Pydantic.**
+- `pytest tests/test_practice.py tests/test_freeai.py tests/test_openrouter.py tests/test_teaching.py tests/test_interruptions.py -q` — **100 passed, 1 skipped (6.44s).**
+- `vitest run` (`@chalktalk/web`) — **17 passed | 1 skipped files; 208 passed | 1 skipped tests.**
+- `npm run typecheck` — **passed.**
+- `eslint . --max-warnings 0` (`@chalktalk/web`) — **passed.**
+- `npm run build` (Next.js 16.4.6) — **passed.**
+- **Not run / notes:** live FreeAI/OpenRouter rubric call with real API key unverified; server restart stopped the earlier dev servers (`task-404`/`task-405`). Playwright E2E and independent review pending (**C5**).
+
+### Exact next task
+
+Start **C5**: update older E2E specs from `/` to `/learn`, run landing/practice E2E + 12–24 case evaluation table, and draft the Devpost write-up + demo script.
+
+---
+
+## C3 — Thesis-first landing page & `/learn` route — 2026-12-28 (committed `5780d52`)
 
 Scope: moved `TeachingClassroom` to `/learn` (supporting `?practice=binary_tree_v1` 1-click auto-launch) and built the ConstructEd 2026 landing page at `/` with an animated `stageshow` hero (`ReasoningHeroStage`). Zero backend, contract, or dependency changes.
 
@@ -139,3 +287,5 @@ Summary of what already works in the copied codebase (full historical step-by-st
 - **Voice & sync:** Sarvam STT (`docs/voice-input.md`), ElevenLabs timestamped TTS (`docs/voice-output.md`), media-clock timeline sync + progressive strokes + seeking (`docs/synchronization.md`), 5 ms endpoint rounding tolerance (`D39`), and 1-ahead prefetch (`D37`).
 - **Interruption & resume:** push-to-talk stops audio/pending draws, reconciles the registered applied prefix/heard text, preserves the board, and supports fresh-turn resume + auto-resume after final spoken clarification (`D38`).
 - **Known open limits of baseline:** live multilingual narration correctness, live spoken-cue alignment timing, physical microphone/device audio acceptance, and refresh recovery remain unverified/open. In-memory sessions reset on API restart.
+
+

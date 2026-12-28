@@ -137,7 +137,7 @@ def test_freeai_payload_uses_openai_shape_without_openrouter_fields(monkeypatch)
     assert captured["auth"] == "Bearer test-freeai-key"
     assert captured["body"]["model"] == "auto/reasoning:free"
     assert "provider" not in captured["body"]
-    assert "reasoning" not in captured["body"]
+    assert captured["body"]["reasoning"] == {"enabled": False}
     assert result.continuation == "complete"
 
 

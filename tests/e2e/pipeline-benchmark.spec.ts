@@ -85,7 +85,7 @@ test("controlled lesson pipeline benchmark", async ({ page, request }) => {
       page.on("request", onRequest);
       page.on("requestfinished", onComplete);
       page.on("requestfailed", onComplete);
-      await page.goto("/");
+      await page.goto("/learn");
       await page
         .getByRole("combobox", { name: "Language", exact: true })
         .selectOption(language);

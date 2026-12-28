@@ -23,7 +23,7 @@ RequestId = Annotated[
 
 
 class Preferences(StrictModel):
-    language: Language = "hinglish"
+    language: Language = "en"
     pace: Literal["slow", "normal", "fast"] = "normal"
     captionsEnabled: bool = True
     proficiency: Literal["unspecified", "beginner", "intermediate", "advanced"] = "unspecified"

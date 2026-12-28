@@ -77,7 +77,7 @@ test("polish: desktop board dominates and mobile controls remain reachable", asy
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/");
+  await page.goto("/learn");
   await page
     .getByRole("button", { name: "Start session", exact: true })
     .click();
