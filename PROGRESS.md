@@ -1,3 +1,47 @@
+## TeachMe submission reliability
+
+The [recording follow-up](docs/features/submission-reliability.md) covers
+classification charts, quiz wording, grading and the six-answer live check.
+From apps/api, python -m pytest -q passed 440 tests with three skipped. Scoped
+Ruff passed. From the root, npm test passed 217 with one skipped. Typecheck,
+lint and production build passed. The initial browser run lacked the browser
+path. With PLAYWRIGHT_BROWSERS_PATH pointing at .cache/playwright, five
+landing and reasoning-repair Playwright cases passed against fixture mode.
+The full browser suite was not rerun. No isolated review or learner study yet.
+Next test fresh explanations on unseen topics with an independent answer key.
+
+## Submission UI
+
+Updated the StageShow preview, classroom navigation, starting screens, loading
+states and guided progress. [Scope and rollback](docs/features/submission-ui.md).
+216 web tests passed, one skipped. TypeScript and scoped ESLint passed.
+Five Playwright checks passed including phone navigation and both fixture
+repair paths through receipt download. Inspected desktop and phone screens,
+live integration-by-parts chat and the built-in factorial whiteboard.
+Independent review pending because an isolated reviewer is unavailable.
+Next check the full live grading path on the submission host before sharing.
+
+## Chat math generation and display
+
+Live chat now requests worked math with domain checks and renders guarded inline
+and display equations. [Scope, rollback and checks](docs/features/chat-math.md).
+51 web and 28 API tests passed. TypeScript, scoped ESLint and Ruff passed.
+Live integration by parts, radical equation and discount checks gave correct
+results. Chromium rendered the chain rule and rational equation at 390 and 1200 px
+without page overflow. Unsupported TeX stays literal. Model calculations have no
+independent verifier. Isolated code review pending, no separate environment.
+Next check a follow-up referencing the middle of a long derivation.
+
+## Flowchart decision & quiz contrast prompt tightening · December 29, 2026
+
+Tightened two live FreeAI failure causes surfaced by the new error summaries (keeping validation rules strict):
+
+- **Flowchart decision edges ([quick.py](apps/api/app/api/quick.py)):** Added a concrete 2-branch decision edge example (`Yes` / `No`) and clarified using `kind: "step"` for non-branching checks. Updated `_check_generated_chart()` error text to report the exact outgoing edge count and labels so retries can fix the node directly.
+- **Quiz outcome contrast ([quick.py](apps/api/app/api/quick.py)):** Specified `EXACTLY 4 objects: 2 with "outcome": true and 2 with "outcome": false — NEVER all true or all false` in both the `quick_quiz()` system and retry prompts.
+- **Flowchart caption length ([quick.py](apps/api/app/api/quick.py)):** Requested captions under 160 characters and trimmed plain overlong captions (> 200 chars, no `<`/`>`) at a word boundary with `…` before strict `FlowchartSpec` validation, so wordy captions never fail an otherwise valid diagram.
+- **Verification:** `pytest apps/api/tests/test_quick.py -q` passed (`29 passed in 1.94s`); `ruff check` clean. Live topic retry pending user check. Independent code review pending.
+- **Next task:** Re-test the topic that triggered both errors in the browser; if clean, commit and run `npm run build --workspace @chalktalk/web` + Playwright E2E.
+
 ## Quiz grading & Learning Receipt fixes · December 29, 2026
 
 Fixed three bugs that caused valid learner answers (e.g. `"student 1 is correct. 6(not prime) has 1,2,3,6 as divisors"`) to be misgraded as `unclear / contradicted` and echoed in `Rule to watch`:

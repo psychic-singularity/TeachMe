@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await transcriber.close()
         await tts.close()
 
-    app = FastAPI(title="ChalkTalk AI", version="0.0.0", lifespan=lifespan, max_body_size=262144)
+    app = FastAPI(title="TeachMe", version="0.0.0", lifespan=lifespan, max_body_size=262144)
     app.state.settings = settings
     app.state.teaching = service
     app.state.transcriber = transcriber

@@ -89,7 +89,7 @@ export function ClassroomWalkthroughStage({
   onDismiss?: () => void;
 }) {
   return (
-    <div className="ct-stage-card" aria-label="ChalkTalk workflow illustration">
+    <div className="ct-stage-card" aria-label="TeachMe workflow illustration">
       <div className="ct-stage-bar">
         <span className="ct-stage-label">
           <span className="ct-stage-dot" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function ClassroomWalkthroughStage({
             <>
               <Window
                 chrome="card"
-                title="ChalkTalk AI · Binary search"
+                title="TeachMe · Binary search"
                 className="ct-stage-hero"
               >
                 <div className="ct-stage-body">

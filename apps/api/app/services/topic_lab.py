@@ -66,6 +66,14 @@ class ProposedScenario(Scenario):
 
     @model_validator(mode="after")
     def attach_result(self):
+        # A proposed boolean duplicates the prediction control. Ask the blind
+        # solver about the input itself, dropping cases if the two keys differ.
+        self.change = re.sub(r"\s*(?:→|->)\s*(?:true|false|yes|no)$", "", self.change,
+                             flags=re.I).strip()
+        if not self.change:
+            raise ValueError("Give an input to classify.")
+        if self.proposedResult and self.proposedResult.casefold() in {"yes", "no", "true", "false"}:
+            self.proposedResult = None
         # Two trials may start identically but propose different results. Keep
         # that distinction in the public input before checking uniqueness.
         if self.proposedResult is None:

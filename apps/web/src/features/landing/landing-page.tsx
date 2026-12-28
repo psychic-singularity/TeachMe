@@ -1,30 +1,31 @@
+import { ClassroomIcon } from "../classroom-icon";
 import Link from "next/link";
 import { ReasoningHeroStage } from "@/features/stageshow/reasoning-hero";
 import "./landing.css";
 
 const STEPS = [
-  ["01", "Teach", "Short visual step in English, Hinglish, or Hindi."],
-  ["02", "Explain back", "Give your verdict plus the rule you used."],
-  ["03", "Counterexample", "React Flow adds the edge that breaks a weak rule."],
-  ["04", "Transfer", "Test an unseen hierarchy with zero hints."],
-  ["05", "Receipt", "See your own words before and after feedback."],
+  ["01", "Teach", "Start with a diagram."],
+  ["02", "Explain back", "Share the rule you used."],
+  ["03", "Counterexample", "See where the rule breaks."],
+  ["04", "Transfer", "Try a fresh example."],
+  ["05", "Receipt", "Compare your explanations."],
 ] as const;
 
 const PILLARS = [
   {
     eyebrow: "Understand & Diagnose",
-    title: "Right verdict, wrong reason never passes silently.",
-    body: "Standard quizzes score a lucky 'Yes' green. ChalkTalk splits identical verdicts by reasoning, flags fragile assumptions, and tracks Assisted vs Independent evidence.",
+    title: "A correct answer can hide a shaky rule.",
+    body: "See separate feedback on your answer and your reasoning. A learning receipt records the help you used along the way.",
   },
   {
     eyebrow: "Explain & Explore",
-    title: "A flowchart that argues back visually.",
-    body: "Powered by deterministic React Flow + dagre layouts — zero overlapping LLM coordinates. Click any node mid-lesson to ask a grounded doubt without losing your progress.",
+    title: "Change the diagram. Test your rule.",
+    body: "Add a branch and see what changes. Select a node to ask a question, then return to the same challenge.",
   },
   {
     eyebrow: "Support & Empower",
-    title: "Native-language thinking, English exam terms.",
-    body: "Explain your intuition in English, Hinglish, or Hindi. Language fluency or mixed wording is never treated as conceptual weakness.",
+    title: "Explain it in your own words.",
+    body: "Speak or type in English, Hinglish or Hindi. Switch languages when a concept is easier to explain another way.",
   },
 ] as const;
 
@@ -32,11 +33,11 @@ export function LandingPage() {
   return (
     <div className="lp-shell">
       <header className="lp-nav">
-        <Link href="/" className="lp-brand" aria-label="ChalkTalk AI home">
+        <Link href="/" className="lp-brand" aria-label="TeachMe home">
           <span className="lp-mark" aria-hidden="true">
-            C
+            <ClassroomIcon name="book" size={21} />
           </span>
-          ChalkTalk <span className="lp-ai">AI</span>
+          TeachMe
         </Link>
         <div className="lp-nav-right">
           <span className="lp-lang-pill">English · Hinglish · हिंदी</span>
@@ -51,12 +52,11 @@ export function LandingPage() {
           <div className="lp-copy">
             <p className="lp-eyebrow">ConstructEd 2026 · Beyond the right answer</p>
             <h1 className="lp-headline">
-              Two students say &ldquo;Yes.&rdquo; Only one understands why.
+              Two students say &ldquo;Yes.&rdquo; Only one understands <em>why.</em>
             </h1>
             <p className="lp-sub">
-              ChalkTalk listens to the reasoning behind your answer, drops a
-              visual counterexample onto the same interactive flowchart, and
-              never confuses a lucky guess with real understanding.
+              Can you spot the difference? Compare two explanations, test
+              them on a diagram, and see which rule holds up.
             </p>
             <div className="lp-ctas">
               <Link
@@ -70,8 +70,7 @@ export function LandingPage() {
               </Link>
             </div>
             <p className="lp-note">
-              Demo mode runs completely keyless with labeled scripted branches.
-              Live mode uses configured server-side AI/speech keys.
+              Try a guided lesson without signing in. The classroom shows when AI is live.
             </p>
           </div>
           <div className="lp-stage">
@@ -79,7 +78,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-steps" aria-label="How ChalkTalk works">
+        <section className="lp-steps" aria-label="How TeachMe works">
           {STEPS.map(([num, title, desc]) => (
             <div key={num} className="lp-step">
               <span className="lp-step-num">{num}</span>
@@ -102,8 +101,7 @@ export function LandingPage() {
 
       <footer className="lp-footer">
         <span>
-          Session-only prototype · no accounts, no persistent learner profile,
-          no invented mastery scores.
+          Your work stays in this session. No account required.
         </span>
         <Link href="/learn?practice=binary_tree_v1" className="lp-footer-link">
           Launch Binary Tree Reasoning Check

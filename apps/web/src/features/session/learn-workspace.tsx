@@ -28,6 +28,8 @@ import { TraceableBoard } from "./traceable-board";
 import { BranchExperiment } from "./branch-experiment";
 import type { Preferences } from "./schema";
 import type { PracticeConfidence } from "./practice-schema";
+import { ClassroomIcon } from "../classroom-icon";
+import { ChatMath } from "./chat-math";
 import "./learn-workspace.css";
 
 export type LearnView = "chat" | "whiteboard" | "quiz";
@@ -123,17 +125,6 @@ const CHAT_SUGGESTIONS = [
   "How does binary search halve the search space?",
 ] as const;
 
-function renderInlineMarkdown(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) =>
-    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-      <strong key={idx}>{part.slice(2, -2)}</strong>
-    ) : (
-      part
-    ),
-  );
-}
-
 export function LearnWorkspace({
   initialView = "chat",
   initialPractice,
@@ -155,7 +146,6 @@ export function LearnWorkspace({
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatMode, setChatMode] = useState<"fixture" | "live" | null>(null);
-  const [chatProvider, setChatProvider] = useState<string | null>(null);
 
   // Shared Flowchart Whiteboard state
   const [boardFlowchart, setBoardFlowchart] = useState<FlowchartSpec | null>(
@@ -279,7 +269,7 @@ export function LearnWorkspace({
       }
       const parsed = topicQuizResponseSchema.parse(payload);
       setTopicQuiz(parsed);
-      if (!parsed.builtIn) {setChatMode(parsed.mode); setChatProvider(parsed.provider);}
+      if (!parsed.builtIn) {setChatMode(parsed.mode);}
     } catch (err) {
       if (epoch !== quizEpoch.current) return;
       setTopicQuizError(
@@ -365,10 +355,15 @@ export function LearnWorkspace({
       role: "user",
       text: trimmed,
     };
-    const history = chatMessages.slice(-10).map((m) => ({
-      role: m.role,
-      text: m.text,
-    }));
+    const history = chatMessages.slice(-10).map((m) => {
+      // ChatTurn accepts 2,000 characters. Preserve the setup and final result
+      // of a long derivation without shortening the visible conversation.
+      const chars = Array.from(m.text);
+      const text = chars.length > 2000
+        ? chars.slice(0, 980).join("") + "\n…\n" + chars.slice(-980).join("")
+        : m.text;
+      return { role: m.role, text };
+    });
     setChatMessages((prev) => [...prev, userEntry]);
     setChatDraft("");
     setChatBusy(true);
@@ -411,7 +406,6 @@ export function LearnWorkspace({
       }
       const parsed = quickChatResponseSchema.parse(payload);
       setChatMode(parsed.mode);
-      setChatProvider(parsed.provider);
       setChatMessages((prev) => [
         ...prev,
         {
@@ -465,7 +459,7 @@ export function LearnWorkspace({
       setActiveTopic(cleanTopic);
       setQuizTopicDraft(cleanTopic);
       setNodeFocus(null);
-      if(parsed.mode!=="algorithm"){setChatMode(parsed.mode);setChatProvider(parsed.provider);}
+      if(parsed.mode!=="algorithm"){setChatMode(parsed.mode);}
     } catch (err) {
       setBoardError(
         err instanceof Error ? err.message : "Could not generate flowchart.",
@@ -530,12 +524,22 @@ export function LearnWorkspace({
           ? "Ready"
           : "Pick topic";
 
-  const modeBadge = view==="whiteboard" && boardAlgorithm ? "Built-in algorithm" : view==="quiz" && quizMode==="topic" && topicQuiz?.builtIn ? (topicQuiz.mode==="live"?"Built-in · Live grading":"Built-in · Demo") :
-    chatMode === "fixture" || state.session?.mode === "fixture"
-      ? "Demo"
-      : chatMode === "live" || state.session?.mode === "live"
-        ? `Live${chatProvider ? ` · ${chatProvider}` : ""}`
-        : "Ready";
+  // Keep fixture/built-in labels visible so demo output is never mistaken for live
+  // generation, while omitting live provider branding (e.g. "Live · FreeAI").
+  const modeBadge =
+    view === "quiz" && quizMode === "binary_tree"
+      ? state.session?.mode === "fixture"
+        ? "Guided demo"
+        : null
+      : view === "whiteboard" && boardAlgorithm
+        ? "Built-in algorithm"
+        : view === "quiz" && quizMode === "topic" && topicQuiz?.builtIn
+          ? topicQuiz.mode === "fixture"
+            ? "Built-in · Demo"
+            : null
+          : chatMode === "fixture" || state.session?.mode === "fixture"
+            ? "Demo"
+            : null;
 
   return (
     <div className="lw-shell">
@@ -553,24 +557,28 @@ export function LearnWorkspace({
             <span aria-hidden="true" />
             <span aria-hidden="true" />
           </button>
-          <Link href="/" className="lw-brand" aria-label="ChalkTalk AI home">
+          <Link href="/" className="lw-brand" aria-label="TeachMe home">
             <span className="lw-mark" aria-hidden="true">
-              C
+              <ClassroomIcon name="book" size={19} />
             </span>
-            ChalkTalk <span className="lw-ai">AI</span>
+            TeachMe
           </Link>
         </div>
 
-        <div className="lw-top-center">
-          <span className="lw-section-pill" data-active-view={view}>
-            {view === "chat"
-              ? "Chat"
-              : view === "whiteboard"
-                ? "Whiteboard"
-                : "Quiz · Reasoning Check"}
-          </span>
-          <span className="lw-mode-badge">{modeBadge}</span>
-        </div>
+        <nav aria-hidden={menuOpen} inert={menuOpen} className="lw-tools" aria-label="Learning tools">
+          {(["chat", "whiteboard", "quiz"] as const).map((tool) => (
+            <button key={tool} type="button"
+              aria-current={view === tool ? "page" : undefined}
+              onClick={() => { if (view !== tool) go(tool); }}
+            >
+              <ClassroomIcon name={tool} />
+              {tool === "chat" ? "Chat" : tool === "whiteboard" ? "Whiteboard" : "Quiz"}
+            </button>
+          ))}
+          {modeBadge && (
+            <span className="lw-mode-badge" data-active-view={view}>{modeBadge}</span>
+          )}
+        </nav>
 
         <div
           className="lang-toggle"
@@ -607,6 +615,8 @@ export function LearnWorkspace({
 
       <nav
         id="lw-drawer"
+        aria-hidden={!menuOpen}
+        inert={!menuOpen}
         className={`lw-drawer ${menuOpen ? "lw-drawer--open" : ""}`}
         aria-label="Workspace navigation"
       >
@@ -743,19 +753,10 @@ export function LearnWorkspace({
             <div className="lw-chat-scroll">
               {chatMessages.length === 0 ? (
                 <div className="lw-chat-empty">
-                  <h1>Ask anything. Build real understanding.</h1>
-                  <p>
-                    Start with a doubt in English, Hinglish, or Hindi. Turn any
-                    explanation into a React Flow diagram, or open{" "}
-                    <button
-                      type="button"
-                      className="lw-inline-link"
-                      onClick={() => go("quiz")}
-                    >
-                      Quiz
-                    </button>{" "}
-                    to test your reasoning.
-                  </p>
+                  <div className="lw-symbol"><ClassroomIcon name="chat" size={34} /></div>
+                  <h1>What are you curious about?</h1>
+                  <p>Ask out loud or type a question. Turn the answer into a diagram
+                    or test your reasoning with a quiz.</p>
                   <div className="lw-chip-row">
                     {CHAT_SUGGESTIONS.map((prompt) => (
                       <button
@@ -785,11 +786,11 @@ export function LearnWorkspace({
                       data-role={entry.role}
                     >
                       <span className="lw-msg-role">
-                        {entry.role === "user" ? "You" : "ChalkTalk"}
+                        {entry.role === "user" ? "You" : "TeachMe"}
                       </span>
                       <p className="lw-msg-text">
                         {entry.role === "assistant"
-                          ? renderInlineMarkdown(entry.text)
+                          ? <ChatMath text={entry.text} />
                           : entry.text}
                       </p>
                       {entry.role === "assistant" && (
@@ -825,7 +826,7 @@ export function LearnWorkspace({
                   ))}
                   {chatBusy && (
                     <div className="lw-msg lw-msg--assistant lw-msg--thinking">
-                      <span className="lw-msg-role">ChalkTalk</span>
+                      <span className="lw-msg-role">TeachMe</span>
                       <p className="lw-msg-text">Thinking…</p>
                     </div>
                   )}
@@ -875,7 +876,7 @@ export function LearnWorkspace({
                 <input
                   type="text"
                   aria-label="Ask a doubt"
-                  placeholder="Ask a doubt in English, Hinglish, or Hindi…"
+                  placeholder="Ask a question…"
                   value={chatDraft}
                   maxLength={2000}
                   onChange={(e) => setChatDraft(e.target.value)}
@@ -923,7 +924,7 @@ export function LearnWorkspace({
               <input
                 type="text"
                 aria-label="Flowchart topic"
-                placeholder="Topic to draw (e.g. Classification of living beings, Binary tree)…"
+                placeholder="What would you like to map out?"
                 value={boardTopic}
                 maxLength={200}
                 onChange={(e) => setBoardTopic(e.target.value)}
@@ -951,7 +952,7 @@ export function LearnWorkspace({
               </button>
             </div>}
             <div className="lw-wb-canvas">
-              {boardBusy ? <div className="lw-wb-empty">Drawing your diagram…</div> : boardError ? null : displayedFlowchart ? (
+              {boardBusy ? <div className="lw-wb-empty lw-loading" role="status">Drawing your diagram…</div> : boardError ? null : displayedFlowchart ? (
                 <TraceableBoard
                   key={JSON.stringify(displayedFlowchart)}
                   spec={displayedFlowchart}
@@ -959,12 +960,10 @@ export function LearnWorkspace({
                 />
               ) : (
                 <div className="lw-wb-empty">
-                  <h2>Interactive Flowchart Whiteboard</h2>
-                  <p>
-                    Enter any concept above, click{" "}
-                    <strong>Visualize on Whiteboard</strong> on a Chat reply, or
-                    start the Quiz to inspect the live counterexample.
-                  </p>
+                  <div className="lw-symbol"><ClassroomIcon name="whiteboard" size={34} /></div>
+                  <h2>See how the pieces connect</h2>
+                  <p>Enter a topic above or choose an example. Select any step in
+                    your diagram to ask about it.</p>
                   <div className="lw-chip-row">
                     {[
                       "Classification of living beings",
@@ -989,7 +988,7 @@ export function LearnWorkspace({
 
         {view === "quiz" && (
           <section className="lw-quiz" aria-label="Reasoning Check quiz">
-            <div className="lw-quiz-head">
+            {quizMode !== "none" && <div className="lw-quiz-head">
               <div>
                 <span className="receipt-eyebrow">REASONING CHECK</span>
                 <h1>
@@ -1041,16 +1040,14 @@ export function LearnWorkspace({
                   Change topic
                 </button>
               </div>
-            </div>
+            </div>}
 
             {quizMode === "none" && (
               <div className="lw-wb-empty">
-                <h2>Which topic should we test?</h2>
-                <p>
-                  Enter any topic (or ask a question in Chat first) to get a
-                  reasoning-focused quiz where two students give the same
-                  verdict for different reasons.
-                </p>
+                <div className="lw-symbol"><ClassroomIcon name="quiz" size={34} /></div>
+                <h1>Which topic should we test?</h1>
+                <p>Compare two students’ rules. Decide whose reasoning holds up,
+                  then test your answer with an experiment.</p>
                 <form
                   className="lw-wb-bar"
                   style={{ width: "100%", maxWidth: 580 }}
@@ -1062,7 +1059,7 @@ export function LearnWorkspace({
                   <input
                     type="text"
                     aria-label="Quiz topic"
-                    placeholder="e.g. Classification of living beings, HTTP 404, Photosynthesis…"
+                    placeholder="Try a topic like photosynthesis"
                     value={quizTopicDraft}
                     maxLength={200}
                     onChange={(e) => setQuizTopicDraft(e.target.value)}
@@ -1127,7 +1124,7 @@ export function LearnWorkspace({
             {quizMode === "topic" && (
               <>
                 {topicQuizBusy && !topicQuiz && (
-                  <div className="lw-wb-empty">
+                  <div className="lw-wb-empty lw-loading" role="status">
                     <p>Generating Reasoning Check for &ldquo;{activeTopic}&rdquo;…</p>
                   </div>
                 )}

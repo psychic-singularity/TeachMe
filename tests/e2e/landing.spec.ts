@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("classroom tools stay accessible on narrow phones", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/learn");
+  const tools = page.getByRole("navigation", { name: "Learning tools" });
+  await page.getByLabel("Ask a doubt").fill("Explain a lunar eclipse");
+  for (const name of ["Whiteboard", "Quiz", "Chat"]) {
+    const button = tools.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
+  }
+  await expect(page.getByLabel("Ask a doubt")).toHaveValue("Explain a lunar eclipse");
+});
+
 test("ConstructEd landing page renders cleanly on desktop and mobile", async ({
   page,
 }) => {
@@ -19,7 +33,7 @@ test("ConstructEd landing page renders cleanly on desktop and mobile", async ({
   await expect(
     page.getByRole("link", { name: /Ask Your Own Topic/i }),
   ).toHaveAttribute("href", "/learn");
-  await expect(page.getByLabel("How ChalkTalk works")).toBeVisible();
+  await expect(page.getByLabel("How TeachMe works")).toBeVisible();
   await expect(page.getByLabel("ConstructEd themes")).toBeVisible();
 
   const desktopOverflow = await page.evaluate(

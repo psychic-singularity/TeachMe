@@ -30,8 +30,8 @@ export const CALIBRATION_META: Record<CalibrationBucket, CalibrationMeta> = {
     tone: "info",
   },
   verified: {
-    label: "Verified",
-    shortHint: "Confident with supported reasoning.",
+    label: "Reasoning supported",
+    shortHint: "Confident answer with supporting evidence. AI assessments are provisional.",
     tone: "ok",
   },
   unclassified: {
@@ -178,9 +178,9 @@ export function summarizeCalibration(
 export function formatDiagnosticReport(entries: DiagnosticLogEntry[]): string {
   const counts = summarizeCalibration(entries);
   const header = [
-    "ChalkTalk AI · Session Diagnostic Log",
+    "TeachMe · Session Diagnostic Log",
     `Entries recorded: ${entries.length}`,
-    `Confident misconceptions: ${counts.confident_misconception} | Lucky guesses: ${counts.lucky_guess} | Calibrated gaps: ${counts.calibrated_gap} | Verified: ${counts.verified} | Untagged or unclear: ${counts.unclassified}`,
+    `Confident misconceptions: ${counts.confident_misconception} | Lucky guesses: ${counts.lucky_guess} | Calibrated gaps: ${counts.calibrated_gap} | Reasoning supported: ${counts.verified} | Untagged or unclear: ${counts.unclassified}`,
     "Session-only evidence. No percentage mastery score is computed.",
   ];
 

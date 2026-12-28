@@ -69,7 +69,7 @@ for (const width of [1280, 390]) {
     const download = page.waitForEvent("download");
     await receipt.getByText("Save my learning receipt").click();
     expect((await download).suggestedFilename()).toBe(
-      "chalktalk-binary-trees.txt",
+      "teachme-binary-trees.txt",
     );
   });
 }

@@ -423,6 +423,8 @@ def test_live_topic_quiz_and_evidence_quote_guard(monkeypatch):
         grading = json.loads(payload["messages"][1]["content"])
         assert not {"validOptionId", "options", "selectionVerdict"} & grading.keys()
         assert "Student" not in grading["studentAnswer"]
+        if calls["n"] == 4:
+            return json.dumps(dict(trace="Density checked", correct=True)), "FreeAI"
         if calls["n"] == 3:
             # Valid verbatim quote inside student answer
             return (
@@ -662,6 +664,8 @@ def test_prediction_reference_cases_and_single_timeout_recovery(monkeypatch):
         calls.append(payload)
         if len(calls) == 1:
             raise quick.SessionError(504, "provider_timeout", "delayed")
+        if len(calls) == 3:
+            return json.dumps(dict(trace="Units checked", correct=True)), "FreeAI"
         return json.dumps(dict(
             verdict="correct", reasoning="supported", evidenceQuote="divide",
             feedback="Use voltage divided by resistance.", misconceptionNote=None,
@@ -680,7 +684,7 @@ def test_prediction_reference_cases_and_single_timeout_recovery(monkeypatch):
             "quizId": quiz["quizId"], "answer": "We divide voltage by resistance.",
         })
         assert grade.json()["reasoning"] == "supported"
-        assert len(calls) == 2
+        assert len(calls) == 3
 
 
 def test_quiz_timeout_stops_after_second_attempt(monkeypatch):
@@ -899,7 +903,7 @@ def test_freeai_flowchart_uses_json_object_and_surfaces_validation_error(monkeyp
                     "direction": "TB",
                     "nodes": [
                         {"id": "a", "label": "Start", "kind": "step"},
-                        {"id": "d", "label": "i > 5?", "kind": "decision"},
+                        {"id": "d", "label": "<b>i > 5?</b>", "kind": "decision"},
                         {"id": "b", "label": "Done", "kind": "start_end"},
                     ],
                     "edges": [
@@ -1003,6 +1007,8 @@ def test_live_quiz_eval_splits_period_choice_and_requires_verdict_when_unparsed(
 
     def fake_call(settings, payload):
         seen_prompts.append(payload)
+        if "scope" in json.loads(payload["messages"][1]["content"]):
+            return json.dumps(dict(trace="Checked", correct=True)), "FreeAI"
         user_data = json.loads(payload["messages"][1]["content"])
         if "6(not prime)" in user_data["studentAnswer"]:
             assert "student 1" not in user_data["studentAnswer"].casefold()
@@ -1084,5 +1090,115 @@ def test_live_quiz_eval_splits_period_choice_and_requires_verdict_when_unparsed(
             },
         )
         assert res2.status_code == 200, res2.text
-        assert "verdict (correct|incorrect|unclear)" in seen_prompts[1]["messages"][0]["content"]
+        assert "verdict (correct|incorrect|unclear)" in seen_prompts[2]["messages"][0]["content"]
         assert res2.json()["verdict"] == "correct"
+
+
+def test_freeai_flowchart_trims_overlong_plain_caption_without_weakening_markup(monkeypatch):
+    long_caption = " ".join(["insight"] * 40)
+
+    def fake_call(settings, payload):
+        return json.dumps({
+            "direction": "LR",
+            "nodes": [
+                {"id": "a", "label": "Input", "kind": "step"},
+                {"id": "b", "label": "Output", "kind": "start_end"},
+            ],
+            "edges": [{"id": "e1", "source": "a", "target": "b"}],
+            "caption": long_caption,
+        }), "FreeAI"
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake_call)
+    settings = Settings(
+        _env_file=None,
+        app_mode="live",
+        teaching_provider="freeai",
+        freeai_api_key="mock-key",
+    )
+    with TestClient(create_app(settings)) as client:
+        res = client.post("/api/v1/flowchart", json={"topic": "Long caption check"})
+    assert res.status_code == 200, res.text
+    caption = res.json()["flowchart"]["caption"]
+    assert caption is not None
+    assert len(caption) <= 200
+    assert caption.endswith("…")
+
+
+def test_false_reason_cannot_ride_on_correct_choice(monkeypatch):
+    claim = "a number with divisors more than 2 is a prime number"
+    calls = []
+
+    def fake(settings, payload):
+        data = json.loads(payload["messages"][1]["content"])
+        assert data["studentAnswer"] == claim
+        assert "validOptionId" not in data
+        calls.append(data)
+        if len(calls) == 1:
+            return json.dumps(dict(reasoning="supported", evidenceQuote=claim,
+                                   feedback="Incorrectly endorsed")), "Mock"
+        return json.dumps(dict(correct=False, trace="4 has three divisors.")), "Mock"
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake)
+    qid = quick._store_quiz({
+        "mode": "live", "topic": "Prime numbers", "validOptionId": "student_2",
+        "options": [], "validRule": "Exactly two positive divisors",
+        "misconceptionRule": "Odd", "prompt": "Which rule?", "nextStep": "Try 9",
+        "experiment": quick.Experiment(question="Is this number prime?", cases=[
+            quick.Scenario(change="7", outcome=True, why="Two factors"),
+            quick.Scenario(change="9", outcome=False, why="Three factors"),
+        ]),
+    })
+    with TestClient(create_app(Settings(_env_file=None, app_mode="live"))) as client:
+        result = client.post("/api/v1/quiz/evaluate", json={
+            "quizId": qid, "answer": f"student 2 is correct as {claim}",
+        }).json()
+    assert len(calls) == 2
+    assert result["verdict"] == "correct"
+    assert result["reasoning"] == "unclear"
+    assert "endorsed" not in result["feedback"]
+
+
+def test_incomplete_decision_retried_and_rechecked(monkeypatch):
+    calls = []
+
+    def fake(settings, payload):
+        calls.append(payload)
+        if len(calls) in (2, 4):
+            return json.dumps(dict(correct=len(calls) == 4, trace="Try 0")), "Mock"
+        if len(calls) == 3:
+            assert "Try 0" in payload["messages"][-1]["content"]
+        return json.dumps({
+            "nodes": [{"id": "a", "kind": "decision",
+                       "label": "x >= 0?" if len(calls) == 1 else "x > 0?"},
+                      {"id": "b", "label": "Positive"}, {"id": "c", "label": "Other"}],
+            "edges": [{"id": "ab", "source": "a", "target": "b", "label": "Yes"},
+                      {"id": "ac", "source": "a", "target": "c", "label": "No"}],
+        }), "Mock"
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake)
+    with TestClient(create_app(Settings(_env_file=None, app_mode="live"))) as client:
+        result = client.post("/api/v1/flowchart", json={"topic": "Positive value classification"})
+    assert len(calls) == 4
+    assert result.json()["flowchart"]["nodes"][0]["label"] == "x greater than 0?"
+
+
+def test_decision_plan_preserves_all_requirements_and_hides_boolean_predictions():
+    plan = quick.DecisionPlan(input="Read lengths", requirements=[
+        "All positive?", "Two shortest sum to more than longest?",
+    ], caption="Check both conditions.")
+    graph = quick.FlowchartSpec.model_validate(plan.graph())
+    quick._check_generated_chart(graph, "Determine whether lengths form a triangle")
+    paths = {(e.source, e.label): e.target for e in graph.edges}
+    assert paths["q0", "Yes"] == "q1"
+    assert paths["q1", "Yes"] == "yes"
+    assert paths["q0", "No"] == paths["q1", "No"] == "no"
+    quiz = quick.QuizPlan.model_validate({
+        "category": "Triangle", "validRule": "Triangle inequality",
+        "misconceptionRule": "All lengths positive", "nextStep": "Try another triple.",
+        "cases": [
+            {"change": "3,4,5", "proposedResult": "true", "outcome": True, "why": "3+4 > 5"},
+            {"change": "2,3,5 → no", "outcome": False, "why": "2+3 = 5"},
+            {"change": "3,3,7", "outcome": False, "why": "3+3 < 7"},
+        ],
+    })
+    assert quiz.experiment().public()["changes"] == ["3,4,5", "2,3,5", "3,3,7"]

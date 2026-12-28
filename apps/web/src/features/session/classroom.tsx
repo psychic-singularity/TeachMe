@@ -99,9 +99,8 @@ export function TeachingClassroom({
   return (
     <section className="classroom" aria-label="Text teaching classroom">
       <header className="classroom-nav">
-        <Link href="/" className="brand" aria-label="ChalkTalk home">
-          <span className="brand-mark">C</span>ChalkTalk
-          <span className="brand-ai">AI</span>
+        <Link href="/" className="brand" aria-label="TeachMe home">
+          <span className="brand-mark">T</span>TeachMe
         </Link>
         <div className="nav-topic" aria-label="Current lesson">
           <h1>{state.session?.lesson?.topic ?? "Welcome to the classroom."}</h1>

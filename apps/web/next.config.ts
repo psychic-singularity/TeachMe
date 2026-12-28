@@ -22,6 +22,7 @@ const apiOrigin = z
   .parse(process.env.API_INTERNAL_BASE_URL ?? "http://127.0.0.1:8000");
 
 const config: NextConfig = {
+  devIndicators: false,
   // Allow the API's bounded quiz retry to finish before the browser times out.
   experimental: { proxyTimeout: 55_000 },
   async rewrites() {

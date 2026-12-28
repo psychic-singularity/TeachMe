@@ -6,8 +6,8 @@ import "@fontsource/noto-sans/600.css";
 import "@fontsource/noto-sans-devanagari/400.css";
 
 export const metadata: Metadata = {
-  title: "ChalkTalk AI | Classroom",
-  description: "A voice-first classroom. Project initialization preview.",
+  title: "TeachMe | Classroom",
+  description: "Reason, visualize, and verify your understanding with TeachMe.",
 };
 
 export default function RootLayout({

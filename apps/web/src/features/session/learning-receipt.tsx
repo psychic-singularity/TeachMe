@@ -32,7 +32,7 @@ export function LearningReceipt({ practice }: { practice: PracticeView }) {
     .reverse()
     .find((attempt) => attempt.conceptId === "transfer_hierarchy");
   const record = [
-    "ChalkTalk AI · Binary trees",
+    "TeachMe · Binary trees",
     receipt.outcomeLabel,
     source,
     ...practice.attempts.map((a) =>
@@ -128,7 +128,7 @@ export function LearningReceipt({ practice }: { practice: PracticeView }) {
           className="lw-inline-link"
           onClick={() => {
             const link = document.createElement("a");
-            link.download = "chalktalk-binary-trees.txt";
+            link.download = "teachme-binary-trees.txt";
             link.href =
               "data:text/plain;charset=utf-8," + encodeURIComponent(record);
             link.click();

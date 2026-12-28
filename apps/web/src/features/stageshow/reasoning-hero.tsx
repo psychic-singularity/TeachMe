@@ -44,12 +44,12 @@ export function ReasoningHeroStage() {
   return (
     <div
       className="rh-wrap"
-      aria-label="Interactive preview showing two Yes answers leading to a one-child counterexample"
+      aria-label="Animated preview showing two Yes answers leading to a one-child counterexample"
     >
       <Stage
         width={680}
         height={356}
-        compact={{ below: 560, width: 358, height: 320 }}
+        compact={{ below: 560, width: 358, height: 338 }}
         initial={INITIAL}
         poster={POSTER}
         script={reasoningScript}
@@ -63,7 +63,7 @@ export function ReasoningHeroStage() {
           <>
             <Window
               chrome="card"
-              title="ChalkTalk AI · Binary tree check"
+              title="TeachMe · Binary tree check"
               className="rh-window"
             >
               <div className="rh-grid">
@@ -108,7 +108,7 @@ export function ReasoningHeroStage() {
                   </div>
                 </div>
                 <div className="rh-side">
-                  <div className="rh-side-label">Same verdict · Different rule</div>
+                  <div className="rh-side-label">Is this a binary tree?</div>
                   <div
                     className="rh-student"
                     data-target="student1"
@@ -118,9 +118,9 @@ export function ReasoningHeroStage() {
                       <strong>Student 1</strong>
                       <span className="rh-verdict">Yes</span>
                     </div>
-                    <Text>Every parent needs exactly 2 children.</Text>
-                    {s.selected === "s1" && (
-                      <span className="rh-flag">Broken by B → D</span>
+                    <Text wrap>Every parent needs exactly 2 children.</Text>
+                    {s.counterShown && (
+                      <span className="rh-flag">B has just one child</span>
                     )}
                   </div>
                   <div className="rh-student rh-student--quiet">
@@ -128,7 +128,7 @@ export function ReasoningHeroStage() {
                       <strong>Student 2</strong>
                       <span className="rh-verdict">Yes</span>
                     </div>
-                    <Text>At most 2 direct children allowed.</Text>
+                    <Text wrap>Each node can have 0, 1 or 2 children.</Text>
                   </div>
                 </div>
               </div>

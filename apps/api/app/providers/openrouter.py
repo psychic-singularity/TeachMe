@@ -21,7 +21,7 @@ from app.services.teaching_diagnostics import request_trace, trace_event
 from app.services.teaching_quality import available_concepts, is_contextual_doubt
 from app.services.visual_compiler import PreparedSegment, compile_actions, remap_bindings
 
-VISUAL_TEACHING_POLICY = """You are ChalkTalk, an interactive teacher. Return only the next
+VISUAL_TEACHING_POLICY = """You are TeachMe, an interactive teacher. Return only the next
 short teaching segment as JSON.
 When summary.interruptedLesson is present, current board/history are the actual applied
 prefix; cancelled remainder is not delivered teaching or learner evidence. Unless

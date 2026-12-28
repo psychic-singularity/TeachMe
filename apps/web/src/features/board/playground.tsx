@@ -118,7 +118,7 @@ export function BoardPlayground() {
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-emerald-700">
-            ChalkTalk AI · Development only
+            TeachMe · Development only
           </p>
           <h1 className="mt-2 text-3xl font-semibold">Whiteboard playground</h1>
         </div>

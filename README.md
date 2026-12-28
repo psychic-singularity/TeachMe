@@ -1,12 +1,12 @@
-# ChalkTalk AI
+# TeachMe
 
-ChalkTalk AI is a voice-first tutor that draws on an SVG whiteboard as it explains a concept. Ask a question in English, Hindi or Hinglish, interrupt to clarify a step, then continue from the diagram already on screen.
+**An AI tutor that asks why.** Two students agree that 7 is prime. One knows its only positive divisors are 1 and 7. The other thinks every odd number is prime. Ask them about 9 and the difference becomes visible.
 
-## Demo (2:37)
+[Watch the 5½-minute demo](https://www.youtube.com/watch?v=7kNeGMKI_PQ) · [ConstructEd submission](https://devpost.com/software/teachme-d7qp3j) · [Run locally](#run-with-docker)
 
-https://github.com/user-attachments/assets/8bd0602f-c207-4332-b3b1-2674bce6d28b
+Start with a question in English, Hindi or Hinglish. Inspect the whiteboard, predict what happens when an input changes, then explain which rule holds. TeachMe records the choice, reasoning and confidence separately.
 
-[Run locally](#run-with-docker) · [Architecture](#architecture) · [Suggested improvements](#suggested-improvements)
+**Recording note.** The original recording shows an incomplete chart and a false explanation receiving credit. A prime has exactly two distinct positive divisors. The current version adds checks for both failures. AI judgments remain provisional. See [what we retested](docs/features/submission-reliability.md).
 
 ## Run with Docker
 
@@ -16,19 +16,17 @@ From the repository root, run the following with Docker Desktop (Linux container
 docker compose up
 ```
 
-Open [ChalkTalk](http://localhost:3000). The first build downloads images and locked dependencies. Compose starts the web app after the API passes its [health check](http://localhost:8000/api/v1/health). You can inspect the endpoints in the [API docs](http://localhost:8000/docs).
+Open [TeachMe](http://localhost:3000). The first build downloads images and locked dependencies. Compose starts the web app after the API passes its [health check](http://localhost:8000/api/v1/health). You can inspect the endpoints in the [API docs](http://localhost:8000/docs).
 
-### Try a lesson without API keys
+### Try the guided demo without keys
 
-With no environment overrides, the app starts in **Demo** mode using authored lessons. No `.env` file is required.
+With the default fixture settings, choose **Try Demo** or [open the guided quiz](http://localhost:3000/learn?practice=binary_tree_v1). This is a scripted binary-tree exercise with authored feedback. Try a confident wrong explanation, inspect the counterexample, revise the rule and attempt the unfamiliar tree.
 
-1. Uncheck **Speak new lessons automatically** and select **Start session**.
-2. Enter **Explain binary search** and select **Ask**.
-3. Select **Show next segment** to advance the explanation and see the first drawing. Continue one step at a time and answer any comprehension checks.
+### Try a generated topic
 
-Try Pythagoras or TCP congestion control next. To see how strokes follow playback without using a speech provider, open the [synchronization demo](http://localhost:3000/sync-demo) and choose the silent fixture.
+Configure a live provider below, restart Compose and choose **Ask Your Own Topic** to open [the classroom](http://localhost:3000/learn). Ask whether three positive lengths form a triangle. Open **Whiteboard**, then **Quiz**. Predict the result for a case and explain your choice. Try a second case where the two shorter lengths add up to exactly the longest length. That boundary should fail the strict triangle inequality.
 
-Speech input and output are configured independently of teaching mode. Missing credentials produce a **key not set** message. Text lessons remain available in Demo mode. A healthy API does not verify provider access, credits or voice quality.
+Live responses vary and require a compatible provider key. The ordinary iterative factorial chart uses a built-in algorithm. Voice features require separate credentials. The guided demo can be used without these services.
 
 ```sh
 docker compose up --build -d     # rebuild after source changes
@@ -49,7 +47,7 @@ Default ports are 3000 (web) and 8000 (API). Stop a conflicting local dev server
 
 ## Architecture
 
-[![ChalkTalk runtime architecture showing browser playback, the Next.js proxy, FastAPI session state and teaching and speech providers](docs/architecture.svg)](docs/architecture.svg)
+[![TeachMe runtime architecture showing browser playback, the Next.js proxy, FastAPI session state and teaching and speech providers](docs/architecture.svg)](docs/architecture.svg)
 
 The [Next.js frontend](apps/web/src/features) uses TypeScript, React, Tailwind CSS and Zustand. Zod validates responses against the browser contracts. The [Python API](apps/api/app) owns credentials, session history and the authoritative board. Pydantic models, [versioned JSON schemas](contracts) and [shared fixtures](fixtures) keep the two sides aligned.
 
@@ -75,6 +73,7 @@ Copy [`.env.example`](.env.example) to `.env` at the repository root only if the
 | Feature                    | Configuration                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Keyless demo               | APP_MODE=fixture (default)                                                                                 |
+| Live FreeAI classroom | APP_MODE=live, TEACHING_PROVIDER=freeai, FREEAI_API_KEY |
 | Live OpenRouter teaching   | APP_MODE=live, TEACHING_PROVIDER=openrouter, OPENROUTER_API_KEY                                            |
 | Model selection            | OPENROUTER_MODEL, OPENROUTER_UPSTREAM, OPENROUTER_REASONING; choose an eligible structured-output endpoint |
 | Optional legacy Gemini     | TEACHING_PROVIDER=gemini, GEMINI_API_KEY, GEMINI_MODEL                                                     |

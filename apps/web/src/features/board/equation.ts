@@ -44,7 +44,19 @@ const macros = new Set([
   "rangle",
 ]);
 
-export function validateLatex(source: string): boolean {
+// Chat has no board protocol counterpart. Keep the board command set unchanged.
+const chatMacros = new Set(
+  ("lim to rightarrow Rightarrow implies iff partial nabla dfrac tfrac binom " +
+    "prod leq geq ne lt gt in notin cup cap subset subseteq emptyset mathbb " +
+    "cdots ldots dots circ degree angle perp parallel equiv propto sim " +
+    "bmod pmod mod forall exists lfloor rfloor lceil rceil land lor neg " +
+    "mid nmid setminus bigcup bigcap mapsto longmapsto longrightarrow " +
+    "Longleftrightarrow Longrightarrow " +
+    "arcsin arccos arctan sec csc cot max min det boxed overline lvert rvert " +
+    "lambda mu sigma omega phi rho tau epsilon Gamma Sigma Omega % $ :").split(" "),
+);
+
+export function validateLatex(source: string, chat = false): boolean {
   if (
     !source.length ||
     source.length > 1000 ||
@@ -55,7 +67,9 @@ export function validateLatex(source: string): boolean {
   if (
     !commands.every(
       (command) =>
-        macros.has(command.slice(1)) || /^\\[{} ,;!|]$/.test(command),
+        macros.has(command.slice(1)) ||
+        (chat && chatMacros.has(command.slice(1))) ||
+        /^\\[{} ,;!|]$/.test(command),
     )
   )
     return false;
@@ -70,11 +84,13 @@ export function validateLatex(source: string): boolean {
 
 export function renderEquation(
   source: string,
+  chat?: { displayMode: boolean },
 ): { html: string; error: false } | { error: true; html: "" } {
-  if (!validateLatex(source)) return { html: "", error: true };
+  if (!validateLatex(source, !!chat)) return { html: "", error: true };
   try {
     return {
       html: katex.renderToString(source, {
+        displayMode: chat?.displayMode ?? false,
         trust: false,
         strict: "error",
         throwOnError: true,
