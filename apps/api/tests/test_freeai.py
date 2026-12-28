@@ -167,3 +167,40 @@ def test_freeai_http_error_sanitized(monkeypatch):
     assert "FREEAI_API_KEY" in msg
     assert "secret-body" not in msg
     assert "bad-key" not in msg
+
+
+def test_freeai_rubric_classifier_handles_prose_wrapped_json(monkeypatch):
+    def fake_urlopen(request, timeout=0):
+        content = (
+            "Assessment:\n"
+            + json.dumps(
+                {
+                    "verdict": "correct",
+                    "reasoning": "supported",
+                    "misconceptionCode": None,
+                    "evidenceQuote": "at most two",
+                }
+            )
+            + "\nEnd."
+        )
+        return _FakeResponse(
+            {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+        )
+
+    monkeypatch.setattr(openrouter, "urlopen", fake_urlopen)
+    planner = FreeAIPlanner(
+        Settings(
+            _env_file=None,
+            app_mode="live",
+            teaching_provider="freeai",
+            freeai_api_key="test-freeai-key",
+        )
+    )
+    obs = planner.classify_practice_answer(
+        {"phase": "awaiting_initial"},
+        "Yes, each node has at most two children.",
+        "en",
+    )
+    assert obs.verdict == "correct"
+    assert obs.reasoning == "supported"
+    assert obs.evidenceQuote == "at most two"

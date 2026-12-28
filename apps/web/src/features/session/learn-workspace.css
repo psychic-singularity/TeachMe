@@ -422,6 +422,11 @@
   cursor: pointer;
 }
 .lw-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
   padding: 10px 14px;
   border-radius: 10px;
   background: #fef2f2;

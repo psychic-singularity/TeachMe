@@ -54,6 +54,16 @@ class ProposedScenario(Scenario):
     outcome: ProviderBool
     proposedResult: Line | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_input_key(cls, value: object) -> object:
+        # Compatible models occasionally write "input" instead of "change" for a case.
+        if isinstance(value, dict) and "change" not in value and "input" in value:
+            copied = dict(value)
+            copied["change"] = copied.pop("input")
+            return copied
+        return value
+
     @model_validator(mode="after")
     def attach_result(self):
         # Two trials may start identically but propose different results. Keep

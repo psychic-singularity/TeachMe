@@ -769,6 +769,8 @@ def test_only_verified_solutions_are_published(monkeypatch):
                 assert "BUG" in result.json()["experiment"]["changes"]
             else:
                 assert result.status_code == 502, failure
+                assert result.json()["error"]["code"] == "invalid_quiz"
+                assert "Could not verify both examples (" in result.json()["error"]["message"]
                 assert not quick._QUIZ_STORE
 
 
@@ -867,3 +869,220 @@ def test_proposed_results_distinguish_identical_starting_inputs():
     assert restored.experiment().public()["changes"] == [
         f"Move 2 from 3 → {result}" for result in ("5", "1", "7")
     ]
+
+
+def test_extract_json_object_handles_prose_and_embedded_fences():
+    import pytest
+
+    from app.providers.openrouter import extract_json_object
+
+    assert extract_json_object('Here is the chart:\n{"a": 1, "b": {"c": "{x}"}}\nDone.') == {
+        "a": 1,
+        "b": {"c": "{x}"},
+    }
+    assert extract_json_object(
+        'Sure!\n```json\n{"direction": "TB", "nodes": []}\n```\nHope that helps.'
+    ) == {"direction": "TB", "nodes": []}
+    with pytest.raises(ValueError, match="No valid JSON object"):
+        extract_json_object("Sorry, I cannot produce JSON right now.")
+
+
+def test_freeai_flowchart_uses_json_object_and_surfaces_validation_error(monkeypatch):
+    seen = []
+
+    def fake_call(settings, payload):
+        seen.append(payload)
+        return (
+            "Here is the flowchart:\n"
+            + json.dumps(
+                {
+                    "direction": "TB",
+                    "nodes": [
+                        {"id": "a", "label": "Start", "kind": "step"},
+                        {"id": "d", "label": "i > 5?", "kind": "decision"},
+                        {"id": "b", "label": "Done", "kind": "start_end"},
+                    ],
+                    "edges": [
+                        {"id": "e1", "source": "a", "target": "d"},
+                        {"id": "e2", "source": "d", "target": "b", "label": "yes"},
+                    ],
+                    "caption": "Bad angle bracket.",
+                }
+            )
+            + "\nDone.",
+            "FreeAI",
+        )
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake_call)
+    settings = Settings(
+        _env_file=None,
+        app_mode="live",
+        teaching_provider="freeai",
+        freeai_api_key="mock-key",
+    )
+    with TestClient(create_app(settings)) as client:
+        res = client.post("/api/v1/flowchart", json={"topic": "Count to five"})
+    assert res.status_code == 502
+    assert len(seen) == 2
+    assert seen[0]["response_format"] == {"type": "json_object"}
+    assert "i > 5" in seen[0]["messages"][0]["content"]
+    retry_msg = seen[1]["messages"][-1]["content"]
+    assert "without markup" in retry_msg
+    assert "ASCII < or >" in retry_msg
+    detail = res.json()["error"]["message"]
+    assert "without markup" in detail
+    assert "nodes.1.label" in detail
+
+
+def test_freeai_flowchart_recovers_from_prose_wrapped_json(monkeypatch):
+    def fake_call(settings, payload):
+        return (
+            "Certainly! Here is the diagram:\n"
+            + json.dumps(
+                {
+                    "direction": "LR",
+                    "nodes": [
+                        {"id": "a", "label": "Input", "kind": "step"},
+                        {"id": "b", "label": "i ≤ 5", "kind": "start_end"},
+                    ],
+                    "edges": [{"id": "e1", "source": "a", "target": "b"}],
+                    "caption": "Uses Unicode comparison.",
+                }
+            )
+            + "\nLet me know if you want changes.",
+            "FreeAI",
+        )
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake_call)
+    settings = Settings(
+        _env_file=None,
+        app_mode="live",
+        teaching_provider="freeai",
+        freeai_api_key="mock-key",
+    )
+    with TestClient(create_app(settings)) as client:
+        res = client.post("/api/v1/flowchart", json={"topic": "Simple check"})
+    assert res.status_code == 200, res.text
+    assert [n["id"] for n in res.json()["flowchart"]["nodes"]] == ["a", "b"]
+
+
+def test_quiz_plan_accepts_input_alias_only_when_change_is_absent():
+    import pytest
+    from pydantic import ValidationError
+
+    plan = quick.QuizPlan.model_validate({
+        "category": "Prime numbers",
+        "validRule": "Exactly two positive divisors.",
+        "misconceptionRule": "Every odd number is prime.",
+        "cases": [
+            {"input": "2", "outcome": True, "why": "Divisors are 1 and 2."},
+            {"input": "7", "outcome": True, "why": "Divisors are 1 and 7."},
+            {"input": "9", "outcome": False, "why": "Divisible by 3."},
+        ],
+        "nextStep": "Test 15.",
+    })
+    assert [c.change for c in plan.cases] == ["2", "7", "9"]
+
+    with pytest.raises(ValidationError):
+        quick.QuizPlan.model_validate({
+            "category": "Prime numbers",
+            "validRule": "Exactly two positive divisors.",
+            "misconceptionRule": "Every odd number is prime.",
+            "cases": [
+                {"change": "2", "input": "2", "outcome": True, "why": "Duplicate key."},
+                {"change": "7", "outcome": True, "why": "Divisors are 1 and 7."},
+                {"change": "9", "outcome": False, "why": "Divisible by 3."},
+            ],
+            "nextStep": "Test 15.",
+        })
+
+
+def test_live_quiz_eval_splits_period_choice_and_requires_verdict_when_unparsed(monkeypatch):
+    quick._QUIZ_STORE.clear()
+    seen_prompts = []
+
+    def fake_call(settings, payload):
+        seen_prompts.append(payload)
+        user_data = json.loads(payload["messages"][1]["content"])
+        if "6(not prime)" in user_data["studentAnswer"]:
+            assert "student 1" not in user_data["studentAnswer"].casefold()
+            return json.dumps({
+                "reasoning": "supported",
+                "evidenceQuote": "6(not prime) has 1,2,3,6 as divisors",
+                "feedback": "Correct counterexample: 6 has four divisors.",
+                "challengeInput": None,
+                "misconceptionNote": None,
+            }), "FreeAI"
+        return json.dumps({
+            "verdict": "correct",
+            "reasoning": "supported",
+            "evidenceQuote": "four divisors",
+            "feedback": "Valid reasoning.",
+            "challengeInput": None,
+            "misconceptionNote": None,
+        }), "FreeAI"
+
+    monkeypatch.setattr(quick, "_call_openai_compat", fake_call)
+    qid = quick._store_quiz({
+        "mode": "live",
+        "topic": "How to check if a number is prime",
+        "validOptionId": "student_1",
+        "options": [
+            {
+                "id": "student_1",
+                "studentLabel": "Student 1",
+                "explanation": "has exactly two distinct positive divisors",
+            },
+            {
+                "id": "student_2",
+                "studentLabel": "Student 2",
+                "explanation": "Since 7 qualifies, every example here must qualify.",
+            },
+        ],
+        "validRule": "has exactly two distinct positive divisors",
+        "misconceptionRule": "Since 7 qualifies, every example here must qualify.",
+        "prompt": "Whose rule holds?",
+        "nextStep": "Test another number.",
+        "experiment": quick.Experiment(
+            question="Is this number prime?",
+            cases=[
+                quick.Scenario(change="7", outcome=True, why="Divisors are 1 and 7."),
+                quick.Scenario(change="9", outcome=False, why="Divisors are 1, 3, and 9."),
+            ],
+        ),
+    })
+    settings = Settings(
+        _env_file=None,
+        app_mode="live",
+        teaching_provider="freeai",
+        freeai_api_key="mock-key",
+    )
+    with TestClient(create_app(settings)) as client:
+        res1 = client.post(
+            "/api/v1/quiz/evaluate",
+            json={
+                "quizId": qid,
+                "answer": "student 1 is correct. 6(not prime) has 1,2,3,6 as divisors",
+                "language": "en",
+            },
+        )
+        assert res1.status_code == 200, res1.text
+        d1 = res1.json()
+        assert d1["verdict"] == "correct"
+        assert d1["reasoning"] == "supported"
+        assert d1["misconceptionNote"] is None
+        assert "verdict (" not in seen_prompts[0]["messages"][0]["content"]
+        assert "fresh example" in seen_prompts[0]["messages"][0]["content"].casefold()
+
+        # Unparseable selection must explicitly request verdict in JSON keys.
+        res2 = client.post(
+            "/api/v1/quiz/evaluate",
+            json={
+                "quizId": qid,
+                "answer": "Definitely the first rule since 6 has four divisors.",
+                "language": "en",
+            },
+        )
+        assert res2.status_code == 200, res2.text
+        assert "verdict (correct|incorrect|unclear)" in seen_prompts[1]["messages"][0]["content"]
+        assert res2.json()["verdict"] == "correct"

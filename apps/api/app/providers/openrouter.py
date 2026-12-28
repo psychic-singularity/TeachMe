@@ -1,6 +1,7 @@
 """OpenRouter Nemotron transport; reuse teaching validation, prompts and repair budget."""
 
 import json
+import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -212,6 +213,31 @@ def http_failure(status, provider="OpenRouter", key_env="OPENROUTER_API_KEY"):
     return ProviderFailure(f"{provider} HTTP {status}: {hint}.")
 
 
+def extract_json_object(text: str) -> dict:
+    """Extract the first valid JSON object, tolerating code fences or surrounding prose."""
+    cleaned = text.strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)\s*```", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    candidates = [fence.group(1).strip(), cleaned] if fence else [cleaned]
+    decoder = json.JSONDecoder()
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            pass
+        start = candidate.find("{")
+        while start != -1:
+            try:
+                parsed, _ = decoder.raw_decode(candidate, start)
+                if isinstance(parsed, dict):
+                    return parsed
+            except ValueError:
+                pass
+            start = candidate.find("{", start + 1)
+    raise ValueError("No valid JSON object found in model response.")
+
+
 def completion_text(body, provider="OpenRouter", key_env="OPENROUTER_API_KEY"):
     if body.get("error"):
         code = body["error"].get("code", 502)
@@ -360,13 +386,8 @@ class OpenRouterPlanner(BoundedPlanner):
                 payload["reasoning"] = {"enabled": self.settings.openrouter_reasoning == "enabled"}
             raw_text = self._request(payload)
             cleaned = raw_text.strip()
-            if cleaned.startswith("```"):
-                lines = cleaned.splitlines()
-                cleaned = "\n".join(
-                    line for line in lines if not line.strip().startswith("```")
-                ).strip()
             try:
-                return RubricObservation.model_validate_json(cleaned)
+                return RubricObservation.model_validate(extract_json_object(cleaned))
             except Exception as error:
                 last_error = str(error)[:300]
                 if attempt == 0:
