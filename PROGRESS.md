@@ -13,7 +13,7 @@ Next test fresh explanations on unseen topics with an independent answer key.
 ## Submission UI
 
 Updated the StageShow preview, classroom navigation, starting screens, loading
-states and guided progress. [Scope and rollback](docs/features/submission-ui.md).
+states and guided progress. [Scope and rollback](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/submission-ui.md).
 216 web tests passed, one skipped. TypeScript and scoped ESLint passed.
 Five Playwright checks passed including phone navigation and both fixture
 repair paths through receipt download. Inspected desktop and phone screens,
@@ -24,7 +24,7 @@ Next check the full live grading path on the submission host before sharing.
 ## Chat math generation and display
 
 Live chat now requests worked math with domain checks and renders guarded inline
-and display equations. [Scope, rollback and checks](docs/features/chat-math.md).
+and display equations. [Scope, rollback and checks](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/chat-math.md).
 51 web and 28 API tests passed. TypeScript, scoped ESLint and Ruff passed.
 Live integration by parts, radical equation and discount checks gave correct
 results. Chromium rendered the chain rule and rational equation at 390 and 1200 px
@@ -67,7 +67,7 @@ Applied the three targeted fixes for FreeAI invalid-JSON failures without loosen
 Added two **Understand and Diagnose** features across **all** quiz modes (both dynamic `/api/v1/quiz/evaluate` topics and `binary_tree_v1`) with zero backend contract changes, zero new dependencies, and zero invented `%` mastery scores:
 
 - **New:** [diagnostic-log.ts](apps/web/src/features/session/diagnostic-log.ts) (`classifyCalibration()` separating `confident_misconception`, `lucky_guess`, `calibrated_gap`, `verified`, and `unclassified` for untagged/unclear responses; unified `fromTopicQuizEval` / `fromPracticeAttempt` adapters; plain-count `summarizeCalibration()`; percentage-free `formatDiagnosticReport()`) and [diagnostic-log-panel.tsx](apps/web/src/features/session/diagnostic-log-panel.tsx) (4-bucket count grid, filter chips `All` / `Confident traps` / `Lucky guesses` / `Gaps & misconceptions`, literal quotes, `Rule to watch`, `Model hypothesis (provisional)` vs `Scripted rubric` labels, download `.txt`, and **Clear quiz log**).
-- **Updated:** [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) (event-driven `topicQuizLog` state combined with `practice.attempts` via `useMemo`; immediate calibration pill + hint inside dynamic quiz `Learning Receipt`; cleared on **Start fresh session**), [globals.css](apps/web/src/app/globals.css) (`.diag-*` light-mode styles), [docs/submission-writeup.md](docs/submission-writeup.md) (frames *Understand and Diagnose + Explain and Explore*).
+- **Updated:** [learn-workspace.tsx](apps/web/src/features/session/learn-workspace.tsx) (event-driven `topicQuizLog` state combined with `practice.attempts` via `useMemo`; immediate calibration pill + hint inside dynamic quiz `Learning Receipt`; cleared on **Start fresh session**), [globals.css](apps/web/src/app/globals.css) (`.diag-*` light-mode styles), [docs/submission-writeup.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/submission-writeup.md) (frames *Understand and Diagnose + Explain and Explore*).
 - **Tests:** [diagnostic-log.test.ts](apps/web/src/features/session/diagnostic-log.test.ts).
 - **Limit:** Log is session-only in browser memory (no accounts/persistence yet); **Clear quiz log** clears only dynamic quiz entries and does not mutate server `binary_tree_v1` history. Independent code review pending.
 
@@ -77,7 +77,7 @@ The solver now supplies the question for each experiment. Procedure cases includ
 
 ## Topic experiments and grading · December 28, 2026
 
-Live quizzes use the submitted topic, checked cases, a separate reasoning grade for explicit choices and bounded retries. See [the task record](docs/features/topic-experiments.md) for the changed path, examples and rollback. The final API run passed 429 tests with 3 optional skips. Focused Ruff, web typecheck and config lint passed. Chromium verified predictions and revision on prime numbers. Live palindromes, triangles and Moon produced cases. A dawn input in an evening exercise prompted a final filter confirmed by replay. FreeAI can still give misleading assumptions, use a weak shortcut or fail both attempts. The same model can agree with its own error. OpenRouter returned 401. Independent review pending.
+Live quizzes use the submitted topic, checked cases, a separate reasoning grade for explicit choices and bounded retries. See [the task record](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/topic-experiments.md) for the changed path, examples and rollback. The final API run passed 429 tests with 3 optional skips. Focused Ruff, web typecheck and config lint passed. Chromium verified predictions and revision on prime numbers. Live palindromes, triangles and Moon produced cases. A dawn input in an evening exercise prompted a final filter confirmed by replay. FreeAI can still give misleading assumptions, use a weak shortcut or fail both attempts. The same model can agree with its own error. OpenRouter returned 401. Independent review pending.
 
 Next task is to measure question and explanation accuracy against a held-out set of teacher-checked examples before making reliability claims.
 
@@ -93,15 +93,15 @@ Last updated: 2026-12-28.
 
 ## Whiteboard flowchart quality · December 28 · current
 
-General whiteboards now support manual path tracing, branching, loops, back and reset. The editable branch experiment and graded repair remain specific to binary trees. Generated diagrams get additional structure checks and clearer arrow routing. [Results, limitations and rollback](docs/features/flowchart-quality.md).
+General whiteboards now support manual path tracing, branching, loops, back and reset. The editable branch experiment and graded repair remain specific to binary trees. Generated diagrams get additional structure checks and clearer arrow routing. [Results, limitations and rollback](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/flowchart-quality.md).
 
 Verified 49 focused API tests, 209 web tests with one skipped, 2 browser tests, typecheck and focused lint. Seven live topics sampled with retries. Generation is variable and does not guarantee correct reasoning. Independent review pending. Next task: measure first-attempt correctness on a fresh set of unseen problems, including HTTP response bodies and algorithm edge cases.
 
 ## ConstructEd reasoning check · December 28
 
-Delivered an interactive branch experiment, visible feedback, a transfer challenge without example answers, a downloadable receipt and safer grading. Returning from Chat now preserves the active check. The recorded [63-second demo](.cache/constructed-reliability-01a2/ChalkTalk-Demo.mp4) and [code patch](.cache/constructed-reliability-01a2/prototype.patch) are local only.
+Delivered an interactive branch experiment, visible feedback, a transfer challenge without example answers, a downloadable receipt and safer grading. Returning from Chat now preserves the active check. The recorded 63-second demo (local file `.cache/constructed-reliability-01a2/ChalkTalk-Demo.mp4`) and code patch (local file `.cache/constructed-reliability-01a2/prototype.patch`) are local only.
 
-API 416 passed and 3 skipped, web 208 passed and 1 skipped, Chromium 4 passed, multilingual fixtures 24/24. TypeScript, focused ESLint and Ruff passed. One live English FreeAI lesson reached the repaired receipt after earlier failures. Live grading remains provisional. Independent review, device testing, publication and a learner pilot remain pending. See [task record](docs/features/constructed-reliability.md).
+API 416 passed and 3 skipped, web 208 passed and 1 skipped, Chromium 4 passed, multilingual fixtures 24/24. TypeScript, focused ESLint and Ruff passed. One live English FreeAI lesson reached the repaired receipt after earlier failures. Live grading remains provisional. Independent review, device testing, publication and a learner pilot remain pending. See [task record](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/constructed-reliability.md).
 
 Next task: conduct the [anonymous learner pilot](docs/evaluation-report.md) and report exact counts for assisted repair and independent transfer.
 
@@ -169,7 +169,7 @@ Scope: updated legacy classroom E2E specs from `/` to `/learn`, added `tests/e2e
 - **24-case multilingual eval (`tools/eval_practice.py`) + [docs/evaluation-report.md](docs/evaluation-report.md):** initial run caught **6/8 Hindi cases failing** because `[^\w\s<=]` stripped Devanagari combining marks (`\u0900-\u097f` matras). Fixed `normalize_text()` + `"2 की सीमा में"` in [practice.py](apps/api/app/services/practice.py); final result **24/24 passed** (EN 8/8, Hinglish 8/8, HI 8/8) with **0/5 false misconceptions** on ambiguous cases.
 - **Live FreeAI fixes (`openrouter.py` / `freeai.py`):** kept `reasoning: {"enabled": false}` on FreeAI (fixed >25 s timeout → 0.87–7.19 s), tightened `check` string-only rule and `visualCatalog` key-only rule. Documented remaining legacy `connect.key` quirk on free-form `visualActions` honestly in `docs/evaluation-report.md`.
 - **Playwright E2E:** updated 8 existing classroom specs (`classroom`, `interruptions`, `pipeline-benchmark`, `polish`, `submission`, `teaching`, `tts`, `voice`) from `page.goto("/")` → `page.goto("/learn")`; added [landing.spec.ts](tests/e2e/landing.spec.ts) (desktop 1440 + mobile 390 zero overflow, CTA navigation).
-- **Submission draft:** [docs/submission-writeup.md](docs/submission-writeup.md) covering all 4 judging weights (30/25/25/20), honest limits, AI assistance disclosure, and 2:30 demo video script.
+- **Submission draft:** [docs/submission-writeup.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/submission-writeup.md) covering all 4 judging weights (30/25/25/20), honest limits, AI assistance disclosure, and 2:30 demo video script.
 
 ### Verification executed
 
@@ -317,7 +317,7 @@ Scope: workspace restoration after copying the repo from `C:\Users\Sanjay S\Desk
 - **Playwright cache verified:** Confirmed `.cache/playwright/chromium-1255/chrome-win64/chrome.exe` exists and resolves cleanly via `PLAYWRIGHT_BROWSERS_PATH`.
 - **CodeGraph built & inspected:** Ran `codegraph build .` (v3.17.0, native engine) creating untracked `.codegraph/graph.db` (8.2 MB; **2,642 nodes, 6,054 edges, 153 files**, 389 inter-procedural dataflow edges, graph quality 78/100). Found 1 file-level cycle (`apps/web/src/features/board/schema.ts` ↔ `semantics.ts`), top coupling hotspots (`stageshow/kit/index.ts`, `board/schema.ts`, `board/reducer.ts`), and top risk symbols (`createSessionStore`, `Settings`, `createAct`, `Stage`, `SessionError`, `execute_commands`, `TeachingClassroom`).
 - **GitHub `origin` updated:** Replaced copied `Chalktalk.git` origin with `https://github.com/psychic-singularity/TeachMe.git` (no commit or push performed).
-- **Docs trimmed & replanned for ConstructEd 2026 + React Flow (`D44`):** Rewrote `PROJECT.md`, `ROADMAP.md`, and this handover to keep only already-built baseline capabilities (`8e6b7cd`) and ConstructEd milestones **C0–C5**. Updated `ARCHITECTURE.md`, `DECISIONS.md` (`D43`, `D44`), and [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md) to replace the general-purpose compiler path with **`FlowchartSpec` + `@xyflow/react` + `dagre`** (leaving `visual_compiler.py` and the legacy SVG board untouched for zero-risk coexistence). Removed obsolete untracked `docs/phased-model-roadmap.md` and stripped unrelated previous-project future milestones. Preserved all referenced technical docs for existing code and pre-existing uncommitted `AGENTS.md` edits.
+- **Docs trimmed & replanned for ConstructEd 2026 + React Flow (`D44`):** Rewrote `PROJECT.md`, `ROADMAP.md`, and this handover to keep only already-built baseline capabilities (`8e6b7cd`) and ConstructEd milestones **C0–C5**. Updated `ARCHITECTURE.md`, `DECISIONS.md` (`D43`, `D44`), and [docs/constructed-2026-plan.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/constructed-2026-plan.md) to replace the general-purpose compiler path with **`FlowchartSpec` + `@xyflow/react` + `dagre`** (leaving `visual_compiler.py` and the legacy SVG board untouched for zero-risk coexistence). Removed obsolete untracked `docs/phased-model-roadmap.md` and stripped unrelated previous-project future milestones. Preserved all referenced technical docs for existing code and pre-existing uncommitted `AGENTS.md` edits.
 
 ### Verification executed
 

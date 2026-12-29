@@ -4,7 +4,7 @@
 
 Accepted for the prototype. FreeAI auto/coding:free produced well-formed quizzes with incompatible examples. A second request to the configured provider now solves a shuffled candidate without the original labels, outcomes or rationales. Match predictions by exact input. Keep cases where the two solutions agree, including both truth values and a nonmember the shortcut accepts. Where possible, use a shared positive example as the opening. Otherwise keep the agreement in the experiment and ask for a direct comparison. A missing counterexample can trigger targeted replacement and another check. If a replacement still fails, two confirmed opposite cases can demonstrate why one positive instance cannot prove a universal rule. This trades a specific misconception for a reusable reasoning exercise. Invalid candidates never select a demo quiz. Two calls add latency and the same provider can repeat errors. Routed model versions are unavailable.
 
-For an explicit choice with a reason, the server scores the selection from its key. The grader receives the reason without the selected label. A verbatim rule gets a labeled comparison against the stored text, and the learner is prompted to explain it. Other grades remain provisional. This avoids the observed bias toward accepting any explanation attached to the right selection. The public APIs are unchanged. See [the task record](docs/features/topic-experiments.md).
+For an explicit choice with a reason, the server scores the selection from its key. The grader receives the reason without the selected label. A verbatim rule gets a labeled comparison against the stored text, and the learner is prompted to explain it. Other grades remain provisional. This avoids the observed bias toward accepting any explanation attached to the right selection. The public APIs are unchanged. See [the task record](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/topic-experiments.md).
 
 *Prior decisions for out-of-scope previous-project features (PDF RAG, simulations, handwriting assessment, early deployment notes) were removed from this file and remain in git history at commit `8e6b7cd`.*
 
@@ -12,7 +12,7 @@ For an explicit choice with a reason, the server scores the selection from its k
 
 Accepted for the binary tree prototype. Live FreeAI (`auto/coding:free`, exact routed model unavailable) disagreed with explicit mathematical statements on repeated runs. Give the model the current stage and require a literal evidence quote. For complete claims covered by the local rule check, a conflict uses the scripted rubric and records that source. Fabricated evidence still requires clarification. This preserves the existing protocol and avoids relying solely on an unstable classifier. It covers a narrow set of phrasings and does not establish accuracy on arbitrary text.
 
-The experiment is a local copy of B’s branch. Changing its child count does not modify the server graph or earn credit. The student must explain the original graph and submit a separate transfer answer. Details and rollback are in [the task record](docs/features/constructed-reliability.md).
+The experiment is a local copy of B’s branch. Changing its child count does not modify the server graph or earn credit. The student must explain the original graph and submit a separate transfer answer. Details and rollback are in [the task record](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/features/constructed-reliability.md).
 
 ## D46 — Hamburger workspace (`Chat` / `Whiteboard` / `Quiz`) and direct `/chat` + `/flowchart` endpoints
 
@@ -48,7 +48,7 @@ Date: 2026-12-28. Status: accepted by explicit user decision; not yet implemente
 
 Date: 2026-12-28. Status: accepted for planning; C0 completed, C1–C5 not yet implemented. Coding agent model: `Gemini Helium (High)` (exact build version unavailable).
 
-- **Decision:** Target ConstructEd 2026 with **C0–C5** ([ROADMAP.md](ROADMAP.md), [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md)):
+- **Decision:** Target ConstructEd 2026 with **C0–C5** ([ROADMAP.md](ROADMAP.md), [docs/constructed-2026-plan.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/constructed-2026-plan.md)):
   1. Replace generic MCQ-style quiz ideas with a **Reasoning Check** (*verdict + explanation*, **"Spot the Flaw"** comparison, optional confidence tag, visual counterexample repair, unseen transfer card, and an evidence-linked **Learning Receipt** with no invented % scores).
   2. Reuse the existing interrupt-and-resume classroom for a **board-grounded doubt sidebar** with quick doubt chips and visible **English / Hinglish / Hindi** switching, strictly separating doubts from assessed answers.
   3. Build a time-boxed **thesis-first landing page** reusing `apps/web/src/features/stageshow/` rather than designing new marketing illustrations or pulling in new UI/graph dependencies.

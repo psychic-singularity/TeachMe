@@ -34,4 +34,4 @@ As grades stay high while deeper understanding drops, score-only quizzes and gen
 - **Session-scoped MVP:** temporary in-memory sessions (no auth, no persistent database, no cross-session learner profile). Refresh/restart clears sessions.
 - **Truthful evidence:** tutor narration never establishes student understanding; separate system reliability metrics from learner outcomes; disclose limitations and AI assistance.
 
-Detailed binary-tree rubric, state rules, and evaluation protocol: [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md). Execution milestones: [ROADMAP.md](ROADMAP.md). Live progress: [PROGRESS.md](PROGRESS.md).
+Detailed binary-tree rubric, state rules, and evaluation protocol: [docs/constructed-2026-plan.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/constructed-2026-plan.md). Execution milestones: [ROADMAP.md](ROADMAP.md). Live progress: [PROGRESS.md](PROGRESS.md).

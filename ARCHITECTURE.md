@@ -306,7 +306,7 @@ M3 converts transcription into validated intent candidates; M5 executes interrup
 
 ### Adaptive evidence & keyless demo boundary
 
-Implemented `Concept` tracking is session-local and evidence-linked; tutor narration, silence, and language preference never prove understanding or misconception. Planned ConstructEd 2026 **Reasoning Check** state (`PracticeView`, `PracticeAttempt`, **Learning Receipt**) extends this boundary via additive nullable fields — see [docs/constructed-2026-plan.md](docs/constructed-2026-plan.md).
+Implemented `Concept` tracking is session-local and evidence-linked; tutor narration, silence, and language preference never prove understanding or misconception. Planned ConstructEd 2026 **Reasoning Check** state (`PracticeView`, `PracticeAttempt`, **Learning Receipt**) extends this boundary via additive nullable fields — see [docs/constructed-2026-plan.md](https://github.com/psychic-singularity/TeachMe/blob/71c59a062e27dbe9b7f1592f13f3b94f09bdd088/docs/constructed-2026-plan.md).
 
 `APP_MODE=fixture` runs completely keyless with explicitly labeled **Demo** teaching, selectable binary-tree/Pythagoras/TCP topics, and scripted checks. Missing provider keys never silently fall back to canned output.
 

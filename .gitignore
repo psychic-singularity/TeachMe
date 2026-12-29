@@ -30,3 +30,14 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# Retired local planning notes and submission drafts
+/docs/.gitkeep
+/docs/constructed-2026-plan.md
+/docs/features/chat-math.md
+/docs/features/constructed-reliability.md
+/docs/features/flowchart-quality.md
+/docs/features/submission-ui.md
+/docs/features/topic-experiments.md
+/docs/submission-writeup.md
+/docs/teaching-evaluation.md

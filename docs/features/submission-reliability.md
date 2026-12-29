@@ -1,11 +1,6 @@
-# Submission reliability
+# TeachMe live grading and flowchart checks
 
-Baseline 44493bb plus pending classroom UI and math work. In the recorded run a
-correct pick with a false justification earned credit, an incomplete decision
-graph passed shape checks and an opening claimed agreement on a disputed input.
-Scope is quick.py, its tests, the diagnostic label and submission documentation.
-Keep the original recording. Revert only the reliability hunks to undo these
-changes, retaining earlier UI work. Run quick endpoint and web tests after rollback.
+In the recorded demo, the grader accepted a correct choice with an incorrect explanation. The chart also skipped a divisor check. The retest below uses the updated prototype.
 
 ## What changed after the recording
 
@@ -42,8 +37,7 @@ These are the six cases, summarized below.
 
 The final six-answer run with FreeAI rejected all three false claims and accepted
 the valid prime and triangle explanations. It marked the correct palindrome
-explanation unclear. Five of six grades matched expectations. Earlier runs sometimes marked a correct explanation unclear, especially when
-the second check changed the example. The current prompt limits that check to
+explanation unclear. Five of six grades matched expectations. In earlier runs the second check sometimes changed the example and marked a valid answer unclear. The current prompt limits that check to
 the actual claim. Repeated tuning on these cases means this is a regression
 check, not a general accuracy estimate.
 
