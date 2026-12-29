@@ -2,7 +2,7 @@
 
 **An AI tutor that asks why.** Two students agree that 7 is prime. One knows its only positive divisors are 1 and 7. The other thinks every odd number is prime. Ask them about 9 and the difference becomes visible.
 
-[Project overview](docs/README.md) · [Watch the demo](https://youtu.be/7kNeGMKI_PQ) · [Evaluation and limitations](docs/evaluation-report.md) · [Run locally](#run-with-docker) · [Devpost](https://devpost.com/software/teachme-d7qp3j)
+[Project overview](docs/README.md) · [Watch the demo](https://youtu.be/VUUSUJl6MdI) · [Evaluation and limitations](docs/evaluation-report.md) · [Run locally](#run-with-docker) · [Devpost](https://devpost.com/software/teachme-d7qp3j)
 
 Start with a question in English, Hindi or Hinglish. Inspect the whiteboard, predict what happens when an input changes, then explain which rule holds. TeachMe records the choice, reasoning and confidence separately.
 

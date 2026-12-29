@@ -1,6 +1,6 @@
 # TeachMe • ConstructEd 2026
 
-[Demo video](https://youtu.be/7kNeGMKI_PQ) · [Evaluation report](evaluation-report.md) · [Setup instructions](../README.md#run-with-docker) · [Devpost](https://devpost.com/software/teachme-d7qp3j)
+[Demo video](https://youtu.be/VUUSUJl6MdI) · [Evaluation report](evaluation-report.md) · [Setup instructions](../README.md#run-with-docker) · [Devpost](https://devpost.com/software/teachme-d7qp3j)
 
 ## Can a right answer hide a misconception?
 
